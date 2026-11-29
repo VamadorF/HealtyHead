@@ -149,6 +149,7 @@ function viewHome() {
   const entradas = [
     { t: "Áreas de salud", d: "Guías clínicas completas por sistema.", h: "#/areas", i: "areas" },
     { t: "Entrenar", d: "Plan semanal, sesión guiada, PRs y peso.", h: "#/entrenar", i: "fuerza" },
+    { t: "Mi librillo", d: "Guía del kinesiólogo: temporizador, series y registro.", h: "#/kine", i: "rec" },
     { t: "Ejercicios", d: "Biblioteca ilustrada por grupo muscular.", h: "#/ejercicios", i: "ejercicio" },
     { t: "Tier list", d: "Qué priorizar según evidencia e impacto.", h: "#/tierlist", i: "tier" },
     { t: "Herramientas", d: "Calculadoras: IMC, calorías, sueño y más.", h: "#/herramientas", i: "tool" },
@@ -998,13 +999,15 @@ function router() {
   const parts = path.split("/").filter(Boolean);
   const route = parts[0] || "";
   const param = parts[1];
-  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false;
+  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false, needsKine = false;
+  if (route !== "kine") KineUI.unmount();
   switch (route) {
     case "": html = viewHome(); break;
     case "areas": html = viewAreas(); break;
     case "area": html = viewArea(param); break;
     case "objetivo": html = viewObjetivo(param); break;
     case "entrenar": html = TrainUI.render(parts.slice(1)); needsTrain = true; break;
+    case "kine": html = KineUI.render(parts.slice(1)); needsKine = true; break;
     case "ejercicios": html = viewEjercicios(); needsEjInit = true; break;
     case "noticias": html = viewNoticias(); needsNewsInit = true; break;
     case "tierlist": html = viewTierList(); needsTierInit = true; break;
@@ -1033,6 +1036,7 @@ function router() {
   if (needsEjInit) initEjercicios();
   if (needsNewsInit) initNoticias();
   if (needsTrain) TrainUI.mount();
+  if (needsKine) KineUI.mount();
   if (route === "") loadNoticias("general", "homeNews", 5, "es");
   if (route === "area" && area(param)) loadNoticias(param, "areaNews", 4, "es");
 
@@ -1048,7 +1052,7 @@ function toggleEmb() {
 
 function setActiveNav(route) {
   const map = { "": "#/", areas: "#/areas", area: "#/areas", objetivo: "#/areas",
-    entrenar: "#/entrenar",
+    entrenar: "#/entrenar", kine: "#/kine",
     ejercicios: "#/ejercicios", noticias: "#/noticias", tierlist: "#/tierlist", herramientas: "#/herramientas",
     articulos: "#/articulos", articulo: "#/articulos",
     recomendaciones: "#/recomendaciones", cheatsheet: "#/cheatsheet", especialistas: "#/especialistas" };
@@ -1126,6 +1130,10 @@ function buildSearchIndex() {
   idx.push({ tipo: "Entrenar", nombre: "Plan semanal y sesión guiada", area: "fuerza", href: "#/entrenar" });
   idx.push({ tipo: "Entrenar", nombre: "Peso corporal y objetivo", area: "fuerza", href: "#/entrenar/peso" });
   idx.push({ tipo: "Entrenar", nombre: "PRs, 1RM y mapa muscular", area: "fuerza", href: "#/entrenar/stats" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: cardio por intervalos (Tabata)", area: "cardio", href: "#/kine/cardio" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión superior", area: "fuerza", href: "#/kine/superior" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión inferior", area: "fuerza", href: "#/kine/inferior" });
+  idx.push({ tipo: "Mi librillo", nombre: "Registro de sesiones imprimible (PDF)", area: null, href: "#/kine/registro" });
   idx.push({ tipo: "Ejercicios", nombre: "Biblioteca de ejercicios por grupo muscular", area: "fuerza", href: "#/ejercicios" });
   return idx;
 }

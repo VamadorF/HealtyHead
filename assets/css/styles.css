@@ -581,10 +581,25 @@ a.chip:hover { border-color: var(--brand-2); color: var(--ink); text-decoration:
 .ex-video { margin-top: 6px; }
 
 /* ---------- RESPONSIVE NAV ---------- */
-@media (max-width: 780px) {
+@media (max-width: 1220px) {
   .topnav { display: none; position: absolute; top: 52px; left: 0; right: 0; flex-direction: column; height: auto; background: #101216; border-bottom: 1px solid var(--border); }
   .topnav.open { display: flex; }
   .topnav a { height: 44px; border-bottom: 1px solid var(--border); margin-bottom: 0; }
   .nav-toggle { display: block; }
   .topsearch input { width: 140px; }
 }
+
+/* Barra superior en pantallas estrechas: el buscador cede ancho en vez de desbordar */
+@media (max-width: 480px) {
+  .topbar-inner { gap: 10px; }
+  .topsearch { flex: 1; min-width: 0; }
+  .topsearch input { width: 100%; max-width: none; }
+}
+
+/* Navegación con 11 entradas: compacta, sin saltos de línea y sin desbordar la página */
+.topbar-inner { gap: 12px; }
+.topnav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topnav::-webkit-scrollbar { display: none; }
+.topnav a { white-space: nowrap; padding: 0 5px; flex: none; font-size: 12px; }
+.topsearch input { width: 160px; }
+@media (max-width: 1220px) { .topnav { overflow: visible; } .topnav a { padding: 0 13px; font-size: 12.5px; } }
