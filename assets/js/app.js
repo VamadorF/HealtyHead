@@ -149,6 +149,8 @@ function viewHome() {
   const entradas = [
     { t: "Áreas de salud", d: "Guías clínicas completas por sistema.", h: "#/areas", i: "areas" },
     { t: "Entrenar", d: "Plan semanal, sesión guiada, PRs y peso.", h: "#/entrenar", i: "fuerza" },
+    { t: "Rutina", d: "Cronómetro de trabajo y descanso con avisos sonoros.", h: "#/rutina", i: "reloj" },
+    { t: "Coach · demo", d: "Cuenta repeticiones con la cámara.", h: "#/coach", i: "imc" },
     { t: "Mi librillo", d: "Guía del kinesiólogo: temporizador, series y registro.", h: "#/kine", i: "rec" },
     { t: "Ejercicios", d: "Biblioteca ilustrada por grupo muscular.", h: "#/ejercicios", i: "ejercicio" },
     { t: "Tier list", d: "Qué priorizar según evidencia e impacto.", h: "#/tierlist", i: "tier" },
@@ -158,7 +160,25 @@ function viewHome() {
       <div class="ec-ico">${svgIcon(UI_ICON[e.i] || MOTIF.fuerza, 24)}</div>
       <div class="ec-title">${e.t}</div><div class="ec-desc">${e.d}</div></a>`).join("");
 
+  const indice = [
+    ["#/rutina", "Rutina", "Cronómetro de trabajo y descanso con avisos sonoros."],
+    ["#/coach", "Coach · demo", "Cuenta repeticiones con la cámara."],
+    ["#/kine", "Mi librillo", "Cardio por intervalos. Pesas superior. Pesas inferior."],
+    ["#/entrenar", "Entrenar", "Plan semanal y sesión guiada."],
+    ["#/ejercicios", "Ejercicios", "1.324 ejercicios por grupo muscular."],
+    ["#/areas", "Áreas de salud", "Cardiovascular, nutrición, sueño, salud mental, fuerza, longevidad."],
+    ["#/tierlist", "Tier list", "Intervenciones ordenadas por evidencia."],
+    ["#/herramientas", "Herramientas", "Calculadoras de salud."],
+  ].map(([h, t, d], i) => `<a href="${h}" class="${i === 0 ? "first" : ""}"><span class="mi-n">${String(i + 1).padStart(2, "0")}</span><span class="mi-t"><b>${t}</b><small>${d}</small></span></a>`).join("");
   return `
+    <nav class="m-index" aria-label="Secciones">
+      <div class="mi-rule" aria-hidden="true">
+        <div class="mi-cap"><span>Esfuerzo percibido</span><span>referencia de la guía: 8 / 10</span></div>
+        <div class="mi-ticks"><i></i></div>
+        <div class="mi-nums"><span>0</span><span class="on">8</span><span>10</span></div>
+      </div>
+      ${indice}
+    </nav>
     <section class="hero reveal">
       <h1>Tu salud, organizada por <span>evidencia</span></h1>
       <p>Una base de datos de salud con la estructura de una guía de juego: cada área clínica reúne sus
@@ -179,8 +199,8 @@ function viewHome() {
       <div class="car-dots"></div>
     </div>
 
-    <div class="caps-head">Explora Healthyhead</div>
-    <div class="entry-grid">${entradas}</div>
+    <div class="caps-head d-only">Explora Healthyhead</div>
+    <div class="entry-grid d-only">${entradas}</div>
 
     <div class="caps-head">Áreas de salud</div>
     <div class="carousel row">
@@ -1016,8 +1036,17 @@ function viewDocumentacion() {
           <li>La aplicación añade el temporizador, los contadores de series, el registro y una cuenta previa de 5 segundos antes de cada bloque y de la plancha cronometrada.</li>
           <li>Las animaciones de referencia no provienen del cuaderno. Solo se muestran donde existe un ejercicio equivalente en la biblioteca; las aproximadas indican la diferencia y el resto muestra un icono neutro.</li>
         </ul>`)}
+      ${sec("doc-coach", "Coach (demo): método y límites", `
+        <p>El Coach cuenta repeticiones con un algoritmo de movimiento, sin modelos de inteligencia artificial ni servidores. Cada fotograma se reduce a 48 × 64 píxeles en gris y se resume en un perfil de brillo por filas; el desplazamiento vertical entre perfiles consecutivos se integra en una señal de posición, y cada bajada seguida de subida con amplitud suficiente cuenta una repetición.</p>
+        <ul>
+          <li>Mide movimiento vertical. No reconoce la postura, no identifica el ejercicio y no evalúa ni corrige la técnica.</li>
+          <li>Puede fallar con poca luz, con el teléfono en movimiento, con otras personas en el cuadro o con recorridos muy cortos.</li>
+          <li>Los mensajes del Coach se derivan solo del ritmo y del recorrido medidos.</li>
+          <li>El video se procesa en el dispositivo; no se envía ni se guarda.</li>
+        </ul>`)}
       ${sec("doc-datos", "Privacidad y datos", `
         <ul>
+          <li>El Coach usa la cámara solo mientras su pantalla está abierta y con tu permiso. El video no sale del dispositivo.</li>
           <li>El plan de entrenamiento, los registros de Mi librillo, tu nombre y la preferencia de tema se guardan solo en este navegador (almacenamiento local). No se sincronizan entre dispositivos.</li>
           <li>«Mis recomendaciones» envía la edad, el sexo y las opciones que marques a MyHealthfinder a través del servidor del sitio para obtener la respuesta.</li>
           <li>Las animaciones de ejercicios se descargan desde cdn.jsdelivr.net.</li>
@@ -1054,8 +1083,9 @@ function router() {
   const parts = path.split("/").filter(Boolean);
   const route = parts[0] || "";
   const param = parts[1];
-  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false, needsKine = false, needsDoc = false;
+  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false, needsKine = false, needsDoc = false, needsCoach = false;
   if (route !== "kine") KineUI.unmount();
+  if (route !== "coach") CoachUI.unmount();
   switch (route) {
     case "": html = viewHome(); break;
     case "areas": html = viewAreas(); break;
@@ -1063,6 +1093,8 @@ function router() {
     case "objetivo": html = viewObjetivo(param); break;
     case "entrenar": html = TrainUI.render(parts.slice(1)); needsTrain = true; break;
     case "kine": html = KineUI.render(parts.slice(1)); needsKine = true; break;
+    case "rutina": html = RutinaUI.render(); RutinaUI.mount(); break;
+    case "coach": html = CoachUI.render(); RutinaUI.mount(); needsCoach = true; break;
     case "ejercicios": html = viewEjercicios(); needsEjInit = true; break;
     case "noticias": html = viewNoticias(); needsNewsInit = true; break;
     case "tierlist": html = viewTierList(); needsTierInit = true; break;
@@ -1094,6 +1126,7 @@ function router() {
   if (needsTrain) TrainUI.mount();
   if (needsKine) KineUI.mount();
   if (needsDoc) initDocumentacion(anchor);
+  if (needsCoach) CoachUI.mount();
   if (route === "") loadNoticias("general", "homeNews", 5, "es");
   if (route === "area" && area(param)) loadNoticias(param, "areaNews", 4, "es");
 
@@ -1109,12 +1142,12 @@ function toggleEmb() {
 
 function setActiveNav(route) {
   const map = { "": "#/", areas: "#/areas", area: "#/areas", objetivo: "#/areas",
-    entrenar: "#/entrenar", kine: "#/kine",
+    entrenar: "#/entrenar", kine: "#/kine", rutina: "#/rutina", coach: "#/coach",
     ejercicios: "#/ejercicios", noticias: "#/noticias", tierlist: "#/tierlist", herramientas: "#/herramientas",
     articulos: "#/articulos", articulo: "#/articulos",
     recomendaciones: "#/recomendaciones", cheatsheet: "#/cheatsheet", especialistas: "#/especialistas" };
   document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === map[route]));
-  const tab = { "": "home", entrenar: "entrenar", kine: "kine", ejercicios: "ejercicios" }[route] || "mas";
+  const tab = { "": "home", entrenar: "entrenar", kine: "kine", rutina: "rutina" }[route] || "mas";
   document.querySelectorAll(".tabbar [data-tab]").forEach((t) => {
     const on = t.dataset.tab === tab;
     t.classList.toggle("active", on);
@@ -1193,6 +1226,8 @@ function buildSearchIndex() {
   idx.push({ tipo: "Entrenar", nombre: "Plan semanal y sesión guiada", area: "fuerza", href: "#/entrenar" });
   idx.push({ tipo: "Entrenar", nombre: "Peso corporal y objetivo", area: "fuerza", href: "#/entrenar/peso" });
   idx.push({ tipo: "Entrenar", nombre: "PRs, 1RM y mapa muscular", area: "fuerza", href: "#/entrenar/stats" });
+  idx.push({ tipo: "Rutina", nombre: "Cronómetro de rutina: trabajo, descanso y avisos sonoros", area: null, href: "#/rutina" });
+  idx.push({ tipo: "Coach", nombre: "Coach (demo): contador de repeticiones con la cámara", area: null, href: "#/coach" });
   idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: cardio por intervalos (Tabata)", area: "cardio", href: "#/kine/cardio" });
   idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión superior", area: "fuerza", href: "#/kine/superior" });
   idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión inferior", area: "fuerza", href: "#/kine/inferior" });
@@ -1222,6 +1257,7 @@ function initSearch() {
 }
 
 /* ---------- Menú (desplegable en tableta, hoja inferior en móvil) ---------- */
+window.setNavOpen = setNavOpen;
 function setNavOpen(open) {
   const nav = document.getElementById("topnav");
   if (!nav) return;

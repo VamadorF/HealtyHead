@@ -8,11 +8,15 @@
   <title>Healthyhead — Tu base de datos de salud</title>
   <meta name="description" content="La base de datos de salud estilo Wowhead: estrategias por área, especialistas, tier lists por evidencia y recomendaciones según su % de éxito en la población." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="stylesheet" href="assets/css/styles.css?v=18" />
-  <link rel="stylesheet" href="assets/css/train.css?v=18" />
-  <link rel="stylesheet" href="assets/css/kine.css?v=18" />
-  <link rel="stylesheet" href="assets/css/minimal.css?v=18" />
-  <link rel="stylesheet" href="assets/css/mobile.css?v=18" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;800&display=swap" />
+  <link rel="stylesheet" href="assets/css/styles.css?v=19" />
+  <link rel="stylesheet" href="assets/css/train.css?v=19" />
+  <link rel="stylesheet" href="assets/css/kine.css?v=19" />
+  <link rel="stylesheet" href="assets/css/minimal.css?v=19" />
+  <link rel="stylesheet" href="assets/css/mobile.css?v=19" />
+  <link rel="stylesheet" href="assets/css/rutina.css?v=19" />
+  <link rel="stylesheet" href="assets/css/regla.css?v=19" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💚</text></svg>" />
 </head>
 <body>
@@ -30,6 +34,8 @@
         <a href="#/">Inicio</a>
         <a href="#/areas">Áreas</a>
         <a href="#/entrenar">Entrenar</a>
+        <a href="#/rutina">Rutina</a>
+        <a href="#/coach">Coach · demo</a>
         <a href="#/kine">Mi librillo</a>
         <a href="#/ejercicios">Ejercicios</a>
         <a href="#/tierlist">Tier list</a>
@@ -56,8 +62,8 @@
   <nav class="tabbar" id="tabbar" aria-label="Navegación principal">
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5v8.5h-5.5v-5.5h-5V19.5H4z"/></svg><span>Inicio</span></a>
     <a href="#/entrenar" data-tab="entrenar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 8.5v7M4 10v4M17.5 8.5v7M20 10v4M6.5 12h11"/></svg><span>Entrenar</span></a>
+    <a href="#/rutina" data-tab="rutina" class="tab-main"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M9.5 3.5h5"/></svg><span>Rutina</span></a>
     <a href="#/kine" data-tab="kine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 20.5v-15M9 8h6M9 11.5h4"/></svg><span>Mi librillo</span></a>
-    <a href="#/ejercicios" data-tab="ejercicios"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v6.5M7 10l5-1.5 5 1.5M12 14l-3 6M12 14l3 6"/></svg><span>Ejercicios</span></a>
     <button type="button" id="tabMore" data-tab="mas" aria-controls="topnav" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Más</span></button>
   </nav>
 
@@ -71,13 +77,16 @@
     </div>
   </footer>
 
-  <script src="assets/js/data.js?v=18"></script>
-  <script src="assets/js/gym-catalog.js?v=18"></script>
-  <script src="assets/js/train-domain.js?v=18"></script>
-  <script src="assets/vendor/musclemap/bodies.js?v=18"></script>
-  <script src="assets/js/muscle-map.js?v=18"></script>
-  <script src="assets/js/train-ui.js?v=18"></script>
-  <script src="assets/js/kine.js?v=18"></script>
-  <script src="assets/js/app.js?v=18"></script>
+  <script src="assets/js/data.js?v=19"></script>
+  <script src="assets/js/gym-catalog.js?v=19"></script>
+  <script src="assets/js/train-domain.js?v=19"></script>
+  <script src="assets/vendor/musclemap/bodies.js?v=19"></script>
+  <script src="assets/js/muscle-map.js?v=19"></script>
+  <script src="assets/js/train-ui.js?v=19"></script>
+  <script src="assets/js/kine.js?v=19"></script>
+  <script src="assets/js/rutina.js?v=19"></script>
+  <script src="assets/js/coach.js?v=19"></script>
+  <script src="assets/js/app.js?v=19"></script>
+  <script src="assets/js/gestures.js?v=19"></script>
 </body>
 </html>

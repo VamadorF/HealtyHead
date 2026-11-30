@@ -31,6 +31,12 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
 - **Mis recomendaciones** 🎯: consulta en vivo cribados y vacunas sugeridos para tu edad y
   sexo usando la **API real de MyHealthfinder** (ODPHP · health.gov), en español.
 - **Cheatsheet global** y directorio de **especialistas**.
+- **Rutina** (`#/rutina`): cronómetro de trabajo y descanso por tiempo o por series, con avisos
+  sonoros (a punto de empezar, inicio de trabajo, a punto de acabar, descanso y fin).
+- **Coach · demo** (`#/coach`): cuenta repeticiones con la cámara mediante un algoritmo de
+  movimiento vertical que corre en el dispositivo. No reconoce la postura ni corrige la técnica.
+- **Móvil**: lenguaje visual «Regla» (blanco, negro y rojo), barra de pestañas inferior y gestos
+  (deslizar entre secciones, deslizar hacia abajo para cerrar).
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,
   bibliografía por área, fuentes en vivo, créditos y tratamiento de datos.
 - **Mi librillo** (`#/kine`): la guía entregada por el kinesiólogo (cardio por intervalos tipo
@@ -51,6 +57,11 @@ assets/js/gym-catalog.js # Carga y filtro del dataset (sin depender de Python)
 assets/js/kine.js        # Mi librillo: contenido de la guía, temporizadores, registro e impresión
 assets/css/kine.css      # Estilos e impresión (carta) de Mi librillo
 assets/css/minimal.css   # Capa minimalista: menos cajas y bordes, más aire
+assets/js/rutina.js      # Cronómetro de rutina y avisos sonoros
+assets/js/coach.js       # Coach (demo): conteo de repeticiones con la cámara
+assets/js/gestures.js    # Gestos táctiles de navegación
+assets/css/rutina.css    # Estilos de Rutina y Coach
+assets/css/regla.css     # Lenguaje visual para teléfono
 assets/css/mobile.css    # Capa responsive: tamaños táctiles, barra de pestañas inferior, áreas seguras
 assets/js/app.js         # Router SPA + render + integración con la API
 vercel.json              # Cabeceras y empaquetado del dataset para Vercel
