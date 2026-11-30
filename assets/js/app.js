@@ -149,6 +149,7 @@ function viewHome() {
   const entradas = [
     { t: "Áreas de salud", d: "Guías clínicas completas por sistema.", h: "#/areas", i: "areas" },
     { t: "Entrenar", d: "Plan semanal, sesión guiada, PRs y peso.", h: "#/entrenar", i: "fuerza" },
+    { t: "Mi librillo", d: "Guía del kinesiólogo: temporizador, series y registro.", h: "#/kine", i: "rec" },
     { t: "Ejercicios", d: "Biblioteca ilustrada por grupo muscular.", h: "#/ejercicios", i: "ejercicio" },
     { t: "Tier list", d: "Qué priorizar según evidencia e impacto.", h: "#/tierlist", i: "tier" },
     { t: "Herramientas", d: "Calculadoras: IMC, calorías, sueño y más.", h: "#/herramientas", i: "tool" },
@@ -196,7 +197,6 @@ function viewHome() {
     <div class="caps-head">Noticias de salud<a class="ph-more" style="margin-left:auto;font-size:12px" href="#/noticias">Ver todas →</a></div>
     <div id="homeNews"></div>
 
-    <div class="disclaimer-inline">Las tasas de éxito son estimaciones ilustrativas basadas en la literatura de salud pública, destinadas a priorizar intervenciones. No sustituyen la valoración de un profesional sanitario.</div>
   `;
 }
 
@@ -221,7 +221,6 @@ function viewArea(id) {
   const beneficios = g.beneficios.map((b) => `<li>${b}</li>`).join("");
   const precauciones = g.precauciones.map((p) => `<li>${p}</li>`).join("");
   const faq = g.faq.map((f) => `<details class="faq-item"><summary>${f.q}</summary><div class="faq-a">${f.a}</div></details>`).join("");
-  const refs = g.referencias.map((r) => `<li><a href="${r.url}" target="_blank" rel="noopener">${r.fuente}<span class="r-ext">Fuente externa ↗</span></a></li>`).join("");
   const best = a.objetivos.map(obj).sort((x, y) => y.exito - x.exito)[0];
 
   return `
@@ -248,7 +247,6 @@ function viewArea(id) {
       <a href="#/area/${id}#cheat">Cheat sheet</a>
       <a href="#/area/${id}#builds">Builds</a>
       <a href="#/area/${id}#faq">Preguntas</a>
-      <a href="#/area/${id}#referencias">Referencias</a>
     </nav>
 
     <div class="guide-layout">
@@ -260,7 +258,6 @@ function viewArea(id) {
         <a href="#/area/${id}#cheat">Cheat sheet</a>
         <a href="#/area/${id}#builds">Builds de hábitos</a>
         <a href="#/area/${id}#faq">Preguntas frecuentes</a>
-        <a href="#/area/${id}#referencias">Referencias</a>
       </aside>
 
       <div>
@@ -301,9 +298,7 @@ function viewArea(id) {
         <p class="section-sub">Actualidad en español relacionada con esta área (fuente: Google Noticias).</p>
         <div id="areaNews"></div>
 
-        <div class="caps-head" id="referencias">Referencias y fuentes</div>
-        <ul class="refs">${refs}</ul>
-        <div class="disclaimer-inline">Contenido educativo basado en el consenso de estas organizaciones. No sustituye la valoración de un profesional que conozca tu caso.</div>
+        <p class="doc-link"><a href="#/documentacion#ref-${id}">Fuentes y bibliografía de esta guía</a></p>
       </div>
     </div>
   `;
@@ -403,7 +398,6 @@ function viewTierList() {
   const autor = esp(tl.autor);
   const defOf = (t) => tl.definiciones.find((d) => d.tier === t);
 
-  const disclaimers = tl.disclaimers.map((d) => `<li>${d}</li>`).join("");
   const definiciones = tl.definiciones.map((d) => `<div class="tierdef">
       <div class="td-badge" style="background:${d.color}">${d.tier}</div>
       <div class="td-body"><b style="color:${d.color}">Nivel ${d.tier}</b> — ${d.def}</div>
@@ -456,9 +450,6 @@ function viewTierList() {
 
     <p class="prose" style="color:var(--text-dim);margin-top:14px">${tl.intro}</p>
 
-    <div class="caps-head">Aclaraciones sobre esta tier list</div>
-    <ul class="disc-list">${disclaimers}</ul>
-
     <div class="caps-head">Cómo clasificamos cada nivel</div>
     <div class="tierdefs">${definiciones}</div>
 
@@ -471,7 +462,6 @@ function viewTierList() {
     <p class="section-sub">Justificación de la posición de cada intervención.</p>
     <div class="rank-list">${explicaciones}</div>
 
-    <div class="disclaimer-inline">La clasificación es una guía de priorización, no una norma rígida. La mejor intervención es la que puedes sostener en el tiempo y la que indique tu situación clínica.</div>
   `;
 }
 
@@ -555,7 +545,6 @@ function viewHerramientas() {
         </div>`, "ca-out")}
     </div>
 
-    <div class="disclaimer-inline">Estas calculadoras ofrecen estimaciones educativas con fórmulas poblacionales; no son un diagnóstico. Ante cualquier duda o valor fuera de rango, consulta a un profesional sanitario.</div>
   `;
 }
 
@@ -729,8 +718,7 @@ async function loadEjercicios() {
       }));
     }
     if (!items.length) { box.innerHTML = `<div class="disclaimer-inline">No hay ejercicios para esta combinación. Quita un filtro: las opciones se recortan para no dejarte en cero.</div>`; return; }
-    box.innerHTML = `<div class="ex-grid">${items.map(exCard).join("")}</div>
-      <div class="disclaimer-inline">${data.total} ejercicios (dataset local: ${data.count || 1324} con GIF). Animaciones de <b>Gym Visual</b> vía <a href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener">hasaneyldrm/exercises-dataset</a> (MIT). <a href="#/entrenar">Añádelos a tu plan →</a></div>`;
+    box.innerHTML = `<div class="ex-grid">${items.map(exCard).join("")}</div>`;
     initReveal();
   } catch (err) {
     box.innerHTML = `<div class="notfound"><h3 class="font-head" style="margin:0 0 8px">No se pudieron cargar los ejercicios</h3>
@@ -807,11 +795,7 @@ async function loadNoticias(tema, containerId, limit, fuente) {
     const data = await res.json();
     const items = data.items || [];
     if (!items.length) { box.innerHTML = `<div class="disclaimer-inline">No hay noticias disponibles en este momento.</div>`; return; }
-    const disc = fuente === "research"
-      ? "Titulares de <b>ScienceDaily</b> (notas de prensa de universidades y centros de investigación), en inglés; enlazan a la fuente original. Divulgación científica, no consejo médico."
-      : "Actualidad en español agregada por <b>Google Noticias</b> desde distintos medios y clínicas; enlaza a la fuente original. Divulgación, no consejo médico.";
-    box.innerHTML = `<div class="panel"><div class="news-list">${items.map(newsCard).join("")}</div></div>
-      <div class="disclaimer-inline">${disc}</div>`;
+    box.innerHTML = `<div class="panel"><div class="news-list">${items.map(newsCard).join("")}</div></div>`;
   } catch (err) {
     box.innerHTML = `<div class="notfound"><h3 class="font-head" style="margin:0 0 8px">No se pudieron cargar las noticias</h3>
       <p style="color:var(--text-dim)">Ejecuta el proyecto con <b>python server.py</b> (usa un proxy que lee los RSS y evita el CORS).</p>
@@ -909,8 +893,7 @@ async function fetchRecomendaciones() {
     }).join("");
     box.innerHTML = `<div class="caps-head">${resources.length} recomendaciones para tu perfil</div>
       ${heading ? `<p class="prose" style="color:var(--text-dim);margin-bottom:14px">${heading}</p>` : ""}
-      <div class="rec-grid">${cards}</div>
-      <div class="disclaimer-inline">Datos oficiales de MyHealthfinder (ODPHP · health.gov), basados en el USPSTF, el ACIP-CDC y la HRSA. Son recomendaciones generales de EE. UU.; tu profesional local puede adaptarlas a tu contexto.</div>`;
+      <div class="rec-grid">${cards}</div>`;
   } catch (err) {
     box.innerHTML = `<div class="notfound">
       <h3 style="margin:0 0 8px" class="font-head">No se pudo conectar con la API en vivo</h3>
@@ -983,6 +966,79 @@ function viewEspecialistas() {
   `;
 }
 
+/* ---------- Documentación y bibliografía ---------- */
+function viewDocumentacion() {
+  const sec = (id, titulo, cuerpo) => `<details class="doc-sec" id="${id}"><summary>${titulo}</summary><div class="doc-body">${cuerpo}</div></details>`;
+  const ext = (url, txt) => `<a href="${url}" target="_blank" rel="noopener">${txt}</a>`;
+  const biblio = DB.areas.map((a) => {
+    const g = DB.guias[a.id];
+    if (!g || !g.referencias || !g.referencias.length) return "";
+    return `<h4 id="ref-${a.id}">${a.nombre}</h4><ul>${g.referencias.map((r) => `<li>${ext(r.url, r.fuente)}</li>`).join("")}</ul>`;
+  }).join("");
+  const tl = DB.tierlist;
+  return `
+    <div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span>Documentación y bibliografía</div>
+    <h2 class="section-title">Documentación y bibliografía</h2>
+    <p class="section-sub">Avisos, fuentes, créditos y tratamiento de datos de Healthyhead.</p>
+    <div class="doc">
+      ${sec("doc-aviso", "Aviso médico y alcance", `
+        <p>Healthyhead es un proyecto educativo. Su contenido no constituye consejo médico ni sustituye la valoración de un profesional sanitario que conozca tu caso. Consulta a un profesional de la salud antes de tomar decisiones sobre tu bienestar.</p>
+        <p>Los porcentajes de «éxito» son estimaciones ilustrativas basadas en tendencias generales de la literatura de salud pública, destinadas a priorizar intervenciones. No son cifras clínicas exactas.</p>
+        <p>Las guías por área resumen el consenso de las organizaciones citadas en la bibliografía.</p>`)}
+      ${sec("doc-tier", "Tier list: criterios y aclaraciones", `
+        <ul>${tl.disclaimers.map((d) => `<li>${d}</li>`).join("")}</ul>
+        <p>La clasificación es una guía de priorización, no una norma rígida. La mejor intervención es la que puedes sostener en el tiempo y la que indique tu situación clínica.</p>`)}
+      ${sec("doc-calc", "Calculadoras: fórmulas y límites", `
+        <p>Las calculadoras ofrecen estimaciones educativas con fórmulas poblacionales; no son un diagnóstico. Ante cualquier duda o valor fuera de rango, consulta a un profesional sanitario.</p>
+        <ul>
+          <li>Índice de masa corporal: clasificación de la OMS. No distingue masa muscular de grasa.</li>
+          <li>Calorías diarias: fórmula de Mifflin-St Jeor.</li>
+          <li>Zonas de frecuencia cardiaca: fórmula de Tanaka (208 − 0,7 × edad).</li>
+        </ul>
+        <p>Todo se calcula en tu dispositivo.</p>`)}
+      ${sec("doc-biblio", "Bibliografía por área", biblio)}
+      ${sec("doc-vivo", "Fuentes de datos en vivo", `
+        <ul>
+          <li><b>Mis recomendaciones:</b> ${ext("https://odphp.health.gov/myhealthfinder", "MyHealthfinder")} (ODPHP · health.gov), basado en el USPSTF, el ACIP-CDC y la HRSA. Son recomendaciones generales de EE. UU.; tu profesional local puede adaptarlas a tu contexto.</li>
+          <li><b>Noticias en español:</b> titulares agregados por Google Noticias desde distintos medios y clínicas; enlazan a la fuente original.</li>
+          <li><b>Investigación:</b> titulares de ScienceDaily (notas de prensa de universidades y centros de investigación), en inglés.</li>
+        </ul>
+        <p>Las noticias son divulgación, no consejo médico.</p>`)}
+      ${sec("doc-creditos", "Créditos de imágenes y datos", `
+        <ul>
+          <li><b>Portadas de las áreas:</b> ${ext("https://stocksnap.io", "StockSnap")}, licencia CC0.<span id="docCovers"></span></li>
+          <li><b>Biblioteca de ejercicios y animaciones:</b> Gym Visual vía ${ext("https://github.com/hasaneyldrm/exercises-dataset", "hasaneyldrm/exercises-dataset")} (repositorio con licencia MIT). 1.324 ejercicios en el conjunto de datos local.</li>
+          <li><b>Mapa muscular:</b> ${ext("https://github.com/Jsplice/MuscleMap", "MuscleMap")}, licencia MIT.</li>
+        </ul>`)}
+      ${sec("doc-librillo", "Mi librillo: origen y adaptaciones", `
+        <p>El contenido de Mi librillo está transcrito del cuaderno entregado por el kinesiólogo. La aplicación no modifica dosis ni ejercicios. Ante dudas, consulta a tu kinesiólogo.</p>
+        <ul>
+          <li>La aplicación añade el temporizador, los contadores de series, el registro y una cuenta previa de 5 segundos antes de cada bloque y de la plancha cronometrada.</li>
+          <li>Las animaciones de referencia no provienen del cuaderno. Solo se muestran donde existe un ejercicio equivalente en la biblioteca; las aproximadas indican la diferencia y el resto muestra un icono neutro.</li>
+        </ul>`)}
+      ${sec("doc-datos", "Privacidad y datos", `
+        <ul>
+          <li>El plan de entrenamiento, los registros de Mi librillo, tu nombre y la preferencia de tema se guardan solo en este navegador (almacenamiento local). No se sincronizan entre dispositivos.</li>
+          <li>«Mis recomendaciones» envía la edad, el sexo y las opciones que marques a MyHealthfinder a través del servidor del sitio para obtener la respuesta.</li>
+          <li>Las animaciones de ejercicios se descargan desde cdn.jsdelivr.net.</li>
+        </ul>`)}
+      ${sec("doc-version", "Versión", `<p>Healthyhead · Temporada Verano 2026.</p>`)}
+    </div>`;
+}
+async function initDocumentacion(anchor) {
+  const target = anchor && document.getElementById(anchor);
+  const sec = target ? target.closest("details") : null;
+  if (sec) { sec.open = true; setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }
+  try {
+    const r = await fetch("assets/img/areas/credits.json");
+    if (!r.ok) return;
+    const c = await r.json();
+    const box = document.getElementById("docCovers");
+    const lista = Object.keys(c).map((k) => { const a = area(k); return a && c[k].title ? `${a.nombre}: «${c[k].title}»` : ""; }).filter(Boolean);
+    if (box && lista.length) box.textContent = " " + lista.join(" · ") + ".";
+  } catch (e) { /* sin créditos detallados */ }
+}
+
 function viewNotFound() {
   return `<div class="notfound"><h2 style="margin:0 0 6px">404 · Página no encontrada</h2>
     <p style="color:var(--text-dim)">Esta página no existe.</p>
@@ -998,13 +1054,15 @@ function router() {
   const parts = path.split("/").filter(Boolean);
   const route = parts[0] || "";
   const param = parts[1];
-  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false;
+  let html, needsFetch = false, needsTierInit = false, needsEjInit = false, needsNewsInit = false, needsTrain = false, needsKine = false, needsDoc = false;
+  if (route !== "kine") KineUI.unmount();
   switch (route) {
     case "": html = viewHome(); break;
     case "areas": html = viewAreas(); break;
     case "area": html = viewArea(param); break;
     case "objetivo": html = viewObjetivo(param); break;
     case "entrenar": html = TrainUI.render(parts.slice(1)); needsTrain = true; break;
+    case "kine": html = KineUI.render(parts.slice(1)); needsKine = true; break;
     case "ejercicios": html = viewEjercicios(); needsEjInit = true; break;
     case "noticias": html = viewNoticias(); needsNewsInit = true; break;
     case "tierlist": html = viewTierList(); needsTierInit = true; break;
@@ -1013,6 +1071,7 @@ function router() {
     case "articulo": html = viewArticulo(param); break;
     case "recomendaciones": html = viewRecomendaciones(); needsFetch = true; break;
     case "cheatsheet": html = viewCheatsheet(); break;
+    case "documentacion": html = viewDocumentacion(); needsDoc = true; break;
     case "especialistas": html = viewEspecialistas(); break;
     default: html = viewNotFound();
   }
@@ -1022,7 +1081,7 @@ function router() {
   startTipRotator();
   initCarousels();
   initReveal();
-  document.getElementById("topnav")?.classList.remove("open");
+  setNavOpen(false);
 
   if (needsFetch) {
     document.getElementById("recForm")?.addEventListener("submit", (e) => { e.preventDefault(); fetchRecomendaciones(); });
@@ -1033,6 +1092,8 @@ function router() {
   if (needsEjInit) initEjercicios();
   if (needsNewsInit) initNoticias();
   if (needsTrain) TrainUI.mount();
+  if (needsKine) KineUI.mount();
+  if (needsDoc) initDocumentacion(anchor);
   if (route === "") loadNoticias("general", "homeNews", 5, "es");
   if (route === "area" && area(param)) loadNoticias(param, "areaNews", 4, "es");
 
@@ -1048,11 +1109,17 @@ function toggleEmb() {
 
 function setActiveNav(route) {
   const map = { "": "#/", areas: "#/areas", area: "#/areas", objetivo: "#/areas",
-    entrenar: "#/entrenar",
+    entrenar: "#/entrenar", kine: "#/kine",
     ejercicios: "#/ejercicios", noticias: "#/noticias", tierlist: "#/tierlist", herramientas: "#/herramientas",
     articulos: "#/articulos", articulo: "#/articulos",
     recomendaciones: "#/recomendaciones", cheatsheet: "#/cheatsheet", especialistas: "#/especialistas" };
   document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === map[route]));
+  const tab = { "": "home", entrenar: "entrenar", kine: "kine", ejercicios: "ejercicios" }[route] || "mas";
+  document.querySelectorAll(".tabbar [data-tab]").forEach((t) => {
+    const on = t.dataset.tab === tab;
+    t.classList.toggle("active", on);
+    if (t.tagName === "A") { if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); }
+  });
 }
 
 /* ---------- Carrusel ---------- */
@@ -1126,6 +1193,11 @@ function buildSearchIndex() {
   idx.push({ tipo: "Entrenar", nombre: "Plan semanal y sesión guiada", area: "fuerza", href: "#/entrenar" });
   idx.push({ tipo: "Entrenar", nombre: "Peso corporal y objetivo", area: "fuerza", href: "#/entrenar/peso" });
   idx.push({ tipo: "Entrenar", nombre: "PRs, 1RM y mapa muscular", area: "fuerza", href: "#/entrenar/stats" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: cardio por intervalos (Tabata)", area: "cardio", href: "#/kine/cardio" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión superior", area: "fuerza", href: "#/kine/superior" });
+  idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión inferior", area: "fuerza", href: "#/kine/inferior" });
+  idx.push({ tipo: "Mi librillo", nombre: "Registro de sesiones imprimible (PDF)", area: null, href: "#/kine/registro" });
+  idx.push({ tipo: "Documentación", nombre: "Documentación y bibliografía: avisos, fuentes y créditos", area: null, href: "#/documentacion" });
   idx.push({ tipo: "Ejercicios", nombre: "Biblioteca de ejercicios por grupo muscular", area: "fuerza", href: "#/ejercicios" });
   return idx;
 }
@@ -1149,9 +1221,20 @@ function initSearch() {
   input.addEventListener("focus", () => { if (input.value.trim()) box.classList.add("show"); });
 }
 
-document.getElementById("navToggle")?.addEventListener("click", () => {
-  document.getElementById("topnav")?.classList.toggle("open");
-});
+/* ---------- Menú (desplegable en tableta, hoja inferior en móvil) ---------- */
+function setNavOpen(open) {
+  const nav = document.getElementById("topnav");
+  if (!nav) return;
+  nav.classList.toggle("open", open);
+  document.getElementById("navScrim")?.classList.toggle("show", open);
+  document.getElementById("tabMore")?.setAttribute("aria-expanded", String(open));
+}
+const navIsOpen = () => !!document.getElementById("topnav")?.classList.contains("open");
+document.getElementById("navToggle")?.addEventListener("click", () => setNavOpen(!navIsOpen()));
+document.getElementById("tabMore")?.addEventListener("click", () => setNavOpen(!navIsOpen()));
+document.getElementById("navScrim")?.addEventListener("click", () => setNavOpen(false));
+document.getElementById("topnav")?.addEventListener("click", (e) => { if (e.target.closest("a")) setNavOpen(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setNavOpen(false); });
 
 /* ---------- Init ---------- */
 async function loadCovers() {

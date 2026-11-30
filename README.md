@@ -31,6 +31,12 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
 - **Mis recomendaciones** 🎯: consulta en vivo cribados y vacunas sugeridos para tu edad y
   sexo usando la **API real de MyHealthfinder** (ODPHP · health.gov), en español.
 - **Cheatsheet global** y directorio de **especialistas**.
+- **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,
+  bibliografía por área, fuentes en vivo, créditos y tratamiento de datos.
+- **Mi librillo** (`#/kine`): la guía entregada por el kinesiólogo (cardio por intervalos tipo
+  Tabata y pesas superior/inferior) con temporizador 20 s / 10 s x 8, contador de series,
+  descansos de referencia, registro de sesiones editable y versión imprimible en tamaño carta
+  (Imprimir → "Guardar como PDF"). Los datos se guardan en `localStorage`.
 
 ## Estructura
 
@@ -42,6 +48,10 @@ data/gym_exercises.json  # Dataset local de la biblioteca (1.324 ejercicios)
 assets/css/styles.css
 assets/js/data.js        # "Base de datos": áreas, guías, builds, artículos, tiers
 assets/js/gym-catalog.js # Carga y filtro del dataset (sin depender de Python)
+assets/js/kine.js        # Mi librillo: contenido de la guía, temporizadores, registro e impresión
+assets/css/kine.css      # Estilos e impresión (carta) de Mi librillo
+assets/css/minimal.css   # Capa minimalista: menos cajas y bordes, más aire
+assets/css/mobile.css    # Capa responsive: tamaños táctiles, barra de pestañas inferior, áreas seguras
 assets/js/app.js         # Router SPA + render + integración con la API
 vercel.json              # Cabeceras y empaquetado del dataset para Vercel
 ```
