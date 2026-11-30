@@ -219,6 +219,45 @@
     };
   }
 
+  /* ---------------- Voz: números y órdenes dichos en voz alta (puro, comprobable) ---------------- */
+  const NUM = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13,
+    catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22,
+    veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29 };
+  const DEC = { treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
+  const sinTildes = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  /** Números (0-99) que aparecen en un texto, en orden: «uno dos 3 treinta y uno» → [1, 2, 3, 31]. */
+  function numerosEn(texto) {
+    const tk = sinTildes(texto).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean), out = [];
+    for (let i = 0; i < tk.length; i++) {
+      const t = tk[i];
+      if (/^\d{1,2}$/.test(t)) out.push(+t);
+      else if (t in DEC) {
+        if (tk[i + 1] === "y" && tk[i + 2] in NUM && NUM[tk[i + 2]] >= 1 && NUM[tk[i + 2]] <= 9) { out.push(DEC[t] + NUM[tk[i + 2]]); i += 2; }
+        else out.push(DEC[t]);
+      } else if (t in NUM && !(t === "un" || t === "una")) out.push(NUM[t]);
+    }
+    return out;
+  }
+  /** Orden reconocida en el texto: "listo" (terminar la serie o el descanso), "cuanto" (preguntar la cuenta) o "". */
+  function ordenEn(texto) {
+    const t = " " + sinTildes(texto).replace(/[^a-z0-9 ]/g, " ") + " ";
+    if (/ (cuanto|cuantas|cuantos) /.test(t)) return "cuanto";
+    if (/ (listo|lista|hecho|hecha|termine|terminado|siguiente|descanso) /.test(t)) return "listo";
+    return "";
+  }
+  /** Nueva cuenta tras oír `texto` con `actual` repeticiones. La cuenta solo avanza, y como mucho 3 de una vez,
+      para que una palabra mal reconocida no la dispare; «llevo N» o «van N» fijan la cuenta en N. */
+  function cuentaPorVoz(texto, actual, tope) {
+    const fijar = /\b(llevo|van|voy|vamos)\b/.test(sinTildes(texto));
+    let n = actual;
+    numerosEn(texto).forEach((x) => {
+      if (x < 1 || (tope && x > tope)) return;
+      if (fijar) n = x;
+      else if (x > n && x <= n + 3) n = x;
+    });
+    return n;
+  }
+
   /* ---------------- Rutinas recomendadas (de la guía del kinesiólogo) ---------------- */
   function paso(e) {
     const usaAlt = !!(e.altPorDefecto && e.alt);
@@ -258,6 +297,7 @@
     reloj: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M9.5 3.5h5"/>',
     cuerpo: '<circle cx="12" cy="5" r="2"/><path d="M12 7.5v6.5M7 10l5-1.5 5 1.5M12 14l-3 6M12 14l3 6"/>',
     lista: '<path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M9 20.5h6"/>',
     grilla: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
   };
   const svg = (n, t) => `<svg viewBox="0 0 24 24" width="${t || 24}" height="${t || 24}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[n]}</svg>`;
@@ -274,7 +314,7 @@
   /* ---------------- Estado ---------------- */
   const LIBRES = ["Sentadilla", "Flexiones de brazos", "Curl de bíceps con mancuernas", "Press de hombros con mancuernas", "Elevaciones laterales", "Otro movimiento vertical"];
   const KEY = "hh-coach-v2";
-  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "", lista: "grilla" };
+  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "", lista: "grilla", oir: false };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* noop */ }
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* noop */ } };
   const SENS = [3.4, 2.8, 2.2, 1.7, 1.3];
@@ -286,7 +326,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   const avisar = (t) => { if (root.RutinaUI) root.RutinaUI.avisar(t); };
   function decir(txt) {
-    if (!S.voz) return;
+    if (!S.voz || (typeof V !== "undefined" && V.activo)) return;   // con el micrófono abierto no habla, para no oírse a sí misma
     try { const u = new root.SpeechSynthesisUtterance(String(txt)); u.lang = "es-ES"; u.rate = 1.1; root.speechSynthesis.cancel(); root.speechSynthesis.speak(u); } catch (e) { /* noop */ }
   }
   const pasoActual = () => (L.plan ? L.plan.pasos[L.i] : null);
@@ -294,6 +334,59 @@
     const nombre = LIBRES[S.ej] || LIBRES[0];
     return { id: "libre", nombre, origen: "Ejercicio libre", pasos: [{ nombre, dosis: `${S.series} x ${S.reps}`, series: S.series, reps: S.reps, repsMax: 0, seg: 0, porLado: false,
       descanso: S.descanso, rango: S.descanso + " s", d: "", clave: "", alt: "", pose: POSE[nombre] || null }] };
+  }
+
+  /* ---------------- Micrófono: contar por voz ---------------- */
+  const V = { rec: null, activo: false, error: "", oido: "", prefijo: "", tOrden: 0, tHabla: 0 };
+  const Reconocedor = () => root.SpeechRecognition || root.webkitSpeechRecognition || null;
+  function hablar(txt) {
+    try { const u = new root.SpeechSynthesisUtterance(String(txt)); u.lang = "es-ES"; u.rate = 1.1; V.tHabla = Date.now() + 2500; u.onend = () => { V.tHabla = Date.now() + 600; };
+      root.speechSynthesis.cancel(); root.speechSynthesis.speak(u); } catch (e) { /* sin síntesis de voz */ }
+  }
+  /** Procesa un texto reconocido. `final`: el navegador ya no lo va a corregir. */
+  function oir(texto, final) {
+    if (!L.plan || Date.now() < V.tHabla) return;               // no se escucha a sí misma
+    const p = pasoActual();
+    V.oido = texto;
+    const el = $("coOido"); if (el) el.textContent = texto ? "Oído: «" + texto.trim().slice(-40) + "»" : "";
+    const orden = ordenEn(texto);
+    if (orden && final && Date.now() - V.tOrden > 1500) {
+      V.tOrden = Date.now();
+      if (orden === "cuanto") { if (L.estado === "contando" && !p.seg) hablar(`Llevas ${L.cont.reps} de ${p.reps}`); return; }
+      if (L.estado === "contando" && !p.seg) { finSerie(); return; }
+      if (L.estado === "descanso" || L.estado === "previa" || L.estado === "lado") { empezarSerie(); return; }
+    }
+    if (L.estado !== "contando" || p.seg) return;
+    // una frase que el navegador sigue alargando puede traer números de la serie anterior: se descarta esa parte
+    const nuevo = V.prefijo && texto.indexOf(V.prefijo) === 0 ? texto.slice(V.prefijo.length) : texto;
+    const tope = (p.repsMax || p.reps) + 5, n = cuentaPorVoz(nuevo, L.cont.reps, tope);
+    if (n !== L.cont.reps) { L.cont.ajustar(n - L.cont.reps); alContar(); }
+  }
+  function escuchar() {
+    const SR = Reconocedor();
+    V.error = "";
+    if (!SR) { V.error = "Este navegador no reconoce voz. Funciona en Chrome y en Safari recientes."; V.activo = false; return false; }
+    if (V.rec) return true;
+    try {
+      const r = new SR();
+      r.lang = /^es/i.test(root.navigator.language || "") ? root.navigator.language : "es-ES";
+      r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+      r.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) oir(ev.results[i][0].transcript, ev.results[i].isFinal); };
+      r.onerror = (ev) => {
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { V.error = "Permiso de micrófono denegado. Puedes seguir marcando «Serie hecha»."; pararVoz(); pintar(); }
+        else if (ev.error === "audio-capture") { V.error = "No se encontró micrófono."; pararVoz(); pintar(); }
+        else if (ev.error === "network") { V.error = "El reconocimiento de voz del navegador necesita conexión."; }
+      };
+      r.onend = () => { if (V.activo && V.rec === r) setTimeout(() => { try { if (V.activo && V.rec === r) r.start(); } catch (e) { /* ya iniciado */ } }, 250); };
+      V.rec = r; V.activo = true;
+      r.start();
+      return true;
+    } catch (e) { V.rec = null; V.activo = false; V.error = "No se pudo iniciar el reconocimiento de voz."; return false; }
+  }
+  function pararVoz() {
+    V.activo = false;
+    const r = V.rec; V.rec = null;
+    if (r) { try { r.onend = null; r.stop(); } catch (e) { /* noop */ } }
   }
 
   /* ---------------- Cámara y modelo de postura ---------------- */
@@ -458,6 +551,7 @@
       cargarModelo();
     }
     S.ultima = plan.id; guardar();
+    if (!L.camara && S.oir) escuchar();                          // se inicia dentro del toque de «Empezar»
     L.estado = "previa"; L.fin = Date.now() + 5000; L.seg = -1;
     pintar(); bucle();
     try { if (root.navigator.wakeLock) root.navigator.wakeLock.request("screen").then((w) => { L.wake = w; }).catch(() => {}); } catch (e) { /* noop */ }
@@ -466,6 +560,7 @@
     const p = pasoActual();
     L.cont = modelo && L.camara && p.pose && !p.pose.estatico ? crearContadorAngulo(p.pose) : crearContador({ minAmp: SENS[S.sens] });
     L.prev = null; L.t0 = Date.now(); L.base = {}; L.sinVer = 0; L.aviso = ""; L.tAviso = 0;
+    V.prefijo = V.oido;
     L.estado = "contando";
     if (p.seg) { L.fin = Date.now() + p.seg * 1000; L.seg = -1; }
     avisar("trabajo"); decir(L.lado === 2 ? "Otro lado" : "Empieza");
@@ -473,7 +568,7 @@
   }
   function finSerie() {
     const p = pasoActual();
-    const hechas = p.seg ? p.seg : L.camara ? L.cont.reps : p.reps;
+    const hechas = p.seg ? p.seg : L.camara || (V.activo && L.cont.reps > 0) ? L.cont.reps : p.reps;
     if (p.porLado && L.lado === 1) {
       L.hechas[L.i].push(hechas); L.lado = 2;
       L.estado = "lado"; L.fin = Date.now() + 5000; L.seg = -1; avisar("descanso"); decir("Cambia de lado"); pintar(); return;
@@ -491,7 +586,7 @@
     L.i++; L.serie = 1; L.lado = 1; L.estado = "previa"; L.fin = Date.now() + 5000; L.seg = -1; pintar();
   }
   function terminar(completa) {
-    parar(); cerrarCamara();
+    parar(); cerrarCamara(); pararVoz();
     try { if (L.wake) { L.wake.release(); L.wake = null; } } catch (e) { /* noop */ }
     if (completa) { L.estado = "fin"; avisar("fin"); decir("Sesión completa"); } else { L.estado = "config"; L.plan = null; }
     pintar();
@@ -520,7 +615,8 @@
         <button type="button" class="rt-start" data-co="empezar" data-id="${id}" data-cam="1">Empezar con cámara</button>
         <button type="button" class="co-b co-wide" data-co="empezar" data-id="${id}" data-cam="0">Empezar sin cámara</button>
       </div>
-      <p class="rt-dim">Con cámara, el Coach cuenta las repeticiones y marca los descansos. Sin cámara, tú marcas cada serie y la aplicación cronometra el descanso.</p>`;
+      <label class="co-check"><input type="checkbox" data-co-campo="oir" ${S.oir ? "checked" : ""}> Sin cámara: contar por voz («uno», «dos», «tres»…)</label>
+      <p class="rt-dim">Con cámara, el Coach cuenta las repeticiones y marca los descansos. Sin cámara, tú marcas cada serie o la cuentas en voz alta, y la aplicación cronometra el descanso.</p>`;
   }
   function vistaInicio() {
     const rs = rutinas(), grupos = rs.filter((r) => r.id.indexOf("-") > 0), completas = rs.filter((r) => r.id.indexOf("-") < 0);
@@ -569,10 +665,11 @@
         <div class="co-ctl"><a class="rt-start co-link" href="#/coach">Elegir otra rutina</a></div></div>`;
     }
     const contando = L.estado === "contando";
-    const num = contando && !p.seg ? (L.camara ? L.cont.reps : p.reps) : Math.max(0, Math.ceil((L.fin - Date.now()) / 1000));
+    const porVoz = !L.camara && V.activo;
+    const num = contando && !p.seg ? (L.camara || porVoz ? L.cont.reps : p.reps) : Math.max(0, Math.ceil((L.fin - Date.now()) / 1000));
     const fase = L.estado === "previa" ? "Prepárate" : L.estado === "descanso" ? "Descanso" : L.estado === "lado" ? "Cambia de lado" : p.nombre;
     const meta = contando
-      ? `${p.seg ? "segundos" : L.camara ? "de " + (p.repsMax ? p.reps + "-" + p.repsMax : p.reps) : "repeticiones"} · serie ${L.serie} de ${p.series}${p.porLado ? " · lado " + L.lado + " de 2" : ""}`
+      ? `${p.seg ? "segundos" : L.camara || porVoz ? "de " + (p.repsMax ? p.reps + "-" + p.repsMax : p.reps) : "repeticiones"} · serie ${L.serie} de ${p.series}${p.porLado ? " · lado " + L.lado + " de 2" : ""}`
       : `Sigue: ${p.nombre} · serie ${L.serie} de ${p.series}`;
     const msg = contando ? (p.seg ? p.clave : L.camara ? (p.pose ? p.pose.vista : "Mantén el teléfono fijo.") : p.clave ? "Clave: " + p.clave : "") : L.estado === "descanso" ? "Respira. La siguiente serie empieza sola." : L.estado === "lado" ? "Mismo número de repeticiones con el otro lado." : (p.pose && L.camara ? p.pose.vista : p.d);
     return `<div class="co-top"><span>${esc(plan.nombre)}</span><span>Ejercicio ${L.i + 1} de ${plan.pasos.length}</span></div>
@@ -587,6 +684,10 @@
       </div>
       <p class="co-msg" id="coMsg" aria-live="polite">${esc(msg)}</p>
       <p class="rt-dim"><span id="coPose"></span> <span id="coTempo"></span></p>
+      ${!L.camara ? `<div class="co-voz ${porVoz ? "on" : ""}">
+        <button type="button" class="co-b co-mic" data-co="voz-in" aria-pressed="${porVoz}">${svg("mic", 20)}${porVoz ? "Escuchando" : "Contar por voz"}</button>
+        <span class="rt-dim">${V.error ? esc(V.error) : porVoz ? "Di los números en voz alta: «uno», «dos», «tres»… Di «listo» para terminar la serie o «¿cuánto llevo?»." : "Cuenta en voz alta y la aplicación lleva la cuenta sin que mires la pantalla."}</span>
+        <span class="rt-dim" id="coOido" aria-live="off"></span></div>` : ""}
       <div class="co-ctl">
         ${contando && !L.camara && !p.seg ? `<button type="button" class="rt-start" data-co="fin-serie">Serie hecha</button>` : ""}
         ${contando && L.camara && !p.seg ? `<button type="button" class="co-b" data-co="menos" aria-label="Restar una repetición">−1</button>
@@ -634,6 +735,9 @@
         S[d.k] = Math.max(+d.min, Math.min(+d.max, (+S[d.k] || 0) + +d.d)); guardar();
         const i = b.parentNode.querySelector("input"); if (i) i.value = S[d.k]; break;
       }
+      case "voz-in":
+        if (V.activo) { pararVoz(); S.oir = false; } else { if (root.RutinaUI) root.RutinaUI.desbloquear(); S.oir = escuchar(); }
+        guardar(); pintar(); break;
       case "vista": S.lista = d.v === "lista" ? "lista" : "grilla"; guardar(); pintar(); break;
       case "empezar": { const plan = d.id === "libre" ? planLibre() : rutina(d.id); if (plan) comenzar(plan, d.cam === "1"); break; }
       case "mas": L.cont.ajustar(1); alContar(); break;
@@ -649,6 +753,7 @@
     const t = ev.target, d = t.dataset || {};
     if (!d.coCampo || !t.closest(".co")) return;
     if (d.coCampo === "voz") S.voz = t.checked;
+    else if (d.coCampo === "oir") S.oir = t.checked;
     else if (d.coCampo === "ej") S.ej = +t.value;
     else if (d.coCampo === "sens") S.sens = Math.max(0, Math.min(4, +t.value));
     else { const n = Math.round(+t.value); S[d.coCampo] = Math.max(+d.min, Math.min(+d.max, isFinite(n) ? n : +d.min)); t.value = S[d.coCampo]; }
@@ -662,14 +767,14 @@
   }
   /** Al salir de la vista: apaga la cámara y detiene la sesión en curso. */
   function unmount() {
-    parar(); cerrarCamara();
+    parar(); cerrarCamara(); pararVoz();
     try { if (L.wake) { L.wake.release(); L.wake = null; } } catch (e) { /* noop */ }
     L.plan = null; L.estado = "config"; L.error = "";
   }
   /** true durante una sesión (la navegación por gestos se desactiva). */
   const activo = () => !!(L.plan && L.estado !== "config" && L.estado !== "fin");
 
-  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, rutinas, rutina, paso, miniatura, PORTADA, POSE, P, AW, AH,
+  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, numerosEn, ordenEn, cuentaPorVoz, rutinas, rutina, paso, miniatura, _oir: oir, _V: V, PORTADA, POSE, P, AW, AH,
     _modelo: () => cargarModelo(), _L: L };
   root.CoachUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

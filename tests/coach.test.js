@@ -110,6 +110,22 @@ C.rutinas().forEach((r) => {
 assert.strictEqual(new Set(C.rutinas().map((r) => C.PORTADA[r.id])).size, 8, "cada rutina tiene una imagen distinta");
 assert.ok(C.miniatura("superior-3").includes("<img") && C.miniatura("crono", "reloj").includes("solo-icono"));
 
+/* ---------- Voz ---------- */
+assert.deepStrictEqual(C.numerosEn("uno dos 3 y cuatro"), [1, 2, 3, 4]);
+assert.deepStrictEqual(C.numerosEn("Dieciséis, veintidós, treinta y uno, cuarenta"), [16, 22, 31, 40]);
+assert.deepStrictEqual(C.numerosEn("una más y un descanso"), [], "«un» y «una» no cuentan como 1");
+assert.strictEqual(C.cuentaPorVoz("uno", 0), 1);
+assert.strictEqual(C.cuentaPorVoz("uno dos tres", 0), 3, "varios números seguidos");
+assert.strictEqual(C.cuentaPorVoz("tres", 3), 3, "repetir el mismo número no suma");
+assert.strictEqual(C.cuentaPorVoz("dos", 5), 5, "la cuenta no retrocede");
+assert.strictEqual(C.cuentaPorVoz("nueve", 2), 2, "un salto de más de 3 se ignora");
+assert.strictEqual(C.cuentaPorVoz("cinco", 3), 5, "se toleran hasta dos números no oídos");
+assert.strictEqual(C.cuentaPorVoz("llevo ocho", 2), 8, "«llevo N» fija la cuenta");
+assert.strictEqual(C.cuentaPorVoz("cuarenta", 7, 13), 7, "por encima del tope se ignora");
+assert.strictEqual(C.ordenEn("ya, listo"), "listo");
+assert.strictEqual(C.ordenEn("¿Cuánto llevo?"), "cuanto");
+assert.strictEqual(C.ordenEn("uno dos"), "");
+
 /* Consejos y vistas */
 const cont = C.crearContador();
 assert.ok(C.consejo(cont, 10).includes("Cuando quieras"));

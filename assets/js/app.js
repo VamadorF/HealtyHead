@@ -1039,10 +1039,16 @@ function viewDocumentacion() {
           <li>Puede fallar con poca luz, ropa holgada, parte del cuerpo fuera del cuadro u otras personas. No sustituye la revisión de la técnica con un profesional.</li>
           <li>Ejercicios sin regla de postura (bicho muerto, press Pallof, empuje con estocada, serrucho, plancha lateral) y cualquier ejercicio si el modelo no carga: se cuentan por movimiento vertical, comparando perfiles de brillo entre fotogramas.</li>
           <li>El video se procesa en el dispositivo; no se envía ni se guarda.</li>
+        </ul>
+        <p><b>Contar por voz.</b> Sin cámara, la aplicación puede escuchar los números que dices («uno», «dos», «tres»…) y llevar la cuenta. La cuenta solo avanza y como mucho tres de una vez; «llevo ocho» la fija en ocho, «listo» termina la serie o el descanso y «¿cuánto llevo?» la dice en voz alta.</p>
+        <ul>
+          <li>Usa el reconocimiento de voz del navegador. Según el navegador, el audio puede enviarse a su servicio de reconocimiento (en Chrome, a Google) y necesitar conexión; la aplicación no lo guarda.</li>
+          <li>No está disponible en todos los navegadores, y puede fallar con ruido o música.</li>
         </ul>`)}
       ${sec("doc-datos", "Privacidad y datos", `
         <ul>
           <li>El Coach usa la cámara solo mientras su pantalla está abierta y con tu permiso. El video no sale del dispositivo.</li>
+          <li>El micrófono se usa solo con «Contar por voz» activado y durante la sesión. El reconocimiento lo hace el navegador; según cuál sea, el audio puede enviarse a su servicio de voz.</li>
           <li>El plan de entrenamiento, los registros de Mi librillo, tu nombre y la preferencia de tema se guardan solo en este navegador (almacenamiento local). No se sincronizan entre dispositivos.</li>
           <li>«Mis recomendaciones» envía la edad, el sexo y las opciones que marques a MyHealthfinder a través del servidor del sitio para obtener la respuesta.</li>
           <li>Las animaciones de ejercicios se descargan desde cdn.jsdelivr.net.</li>

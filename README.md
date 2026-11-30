@@ -37,6 +37,8 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
   tres toques, con o sin cámara. Con cámara, el **Coach (demo)** detecta la postura con MediaPipe
   Pose Landmarker (servido desde `assets/vendor/mediapipe/`, sin peticiones a terceros) y cuenta
   repeticiones por el ángulo de la articulación; si no hay regla de postura, cuenta por movimiento.
+  Sin cámara se puede **contar por voz**: la aplicación oye «uno», «dos», «tres»… con el
+  reconocimiento de voz del navegador y lleva la cuenta.
 - **Móvil**: barra de pestañas inferior y gestos (deslizar entre secciones, deslizar hacia
   abajo para cerrar).
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,

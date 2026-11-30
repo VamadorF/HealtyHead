@@ -145,7 +145,8 @@ html.rt-open, html.rt-open body { overflow: hidden; }
 .co-stage.co-nocam { aspect-ratio: auto; min-height: 240px; background: var(--panel); border: 1px solid var(--border); }
 .co-nocam .co-hud { position: static; min-height: 240px; background: none; color: var(--ink); }
 .co-nocam .co-fase { position: static; font-family: var(--font-head); font-size: 22px; margin-bottom: auto; }
-.co-nocam .co-num { color: var(--brand); }
+.co-nocam .co-num { color: var(--brand); margin-left: 0; letter-spacing: -.04em; }
+.co-nocam .co-hud { padding: 18px 20px; }
 .co-nocam.co-descanso { background: var(--brand-2); border-color: transparent; }
 .co-nocam.co-descanso .co-hud, .co-nocam.co-descanso .co-num { color: #fff; }
 .co-res { list-style: none; margin: 12px 0; padding: 0; }
@@ -193,3 +194,14 @@ html.rt-open, html.rt-open body { overflow: hidden; }
 .qs-item { grid-template-columns: 1fr; }
 .qs-item .co-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; }
 .qs-item:first-child .co-thumb.solo-icono { background: rgba(255, 255, 255, .2); color: #fff; }
+
+/* ---------- Contar por voz ---------- */
+.co-voz { display: grid; gap: 6px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; }
+.co-voz.on { border-color: var(--brand); background: var(--brand-soft); }
+.co-mic { display: inline-flex; align-items: center; gap: 8px; justify-self: start; }
+.co-voz.on .co-mic { background: var(--brand); border-color: transparent; color: #fff; }
+.co-voz.on .co-mic svg { animation: coMic 1.2s ease-in-out infinite; }
+.co-check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; font-size: 14px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.co-check input { width: 20px; height: 20px; accent-color: var(--brand); flex: none; }
+@keyframes coMic { 0%, 100% { transform: none; } 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .co-voz.on .co-mic svg { animation: none; } }
