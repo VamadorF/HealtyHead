@@ -155,6 +155,17 @@
     }
     return m;
   }
+  const TRI = { codo: [[P.hombroI, P.codoI, P.munI], [P.hombroD, P.codoD, P.munD]], hombro: [[P.cadI, P.hombroI, P.codoI], [P.cadD, P.hombroD, P.codoD]],
+    rodilla: [[P.cadI, P.rodI, P.tobI], [P.cadD, P.rodD, P.tobD]], cadera: [[P.hombroI, P.cadI, P.rodI], [P.hombroD, P.cadD, P.rodD]] };
+  /** La medida `m` de cada lado por separado: { izq, der } (null en el lado que no se ve). Izquierda y derecha son las de la persona. */
+  function medidaPorLado(lm, m, asp) {
+    // Umbral de visibilidad más bajo que el general: con el brazo pegado al cuerpo el modelo baja la confianza del codo,
+    // pero sigue dando su posición, y sin ese tramo no se vería el recorrido completo de cada brazo.
+    const ok = (ids) => ids.every((i) => lm[i] && (lm[i].visibility == null || lm[i].visibility >= 0.15));
+    const t = TRI[m], una = (ids) => (ok(ids) ? angulo(lm[ids[0]], lm[ids[1]], lm[ids[2]], asp) : null);
+    return t ? { izq: una(t[0]), der: una(t[1]) } : { izq: null, der: null };
+  }
+
   /* Reglas por ejercicio. `m`: medida que se sigue. `sentido` −1: la repetición lleva la medida hacia abajo
      (flexión) y vuelve; +1: hacia arriba y vuelve. `amp`: recorrido mínimo en grados para contar.
      No se exige un ángulo absoluto: la guía pide una profundidad o altura cómoda.
@@ -167,12 +178,12 @@
     "Sentadilla": R_SENT, "Sentadilla libre": R_SENT, "Sentadilla goblet": R_SENT,
     "Estocadas con mancuernas": { m: "rodillaMin", sentido: -1, amp: 30, vista: "De lado, con el cuerpo entero en el cuadro." },
     "Flexiones de brazos": R_FLEX, "Flexiones con rodillas apoyadas": R_FLEX, "Flexiones inclinadas": R_FLEX,
-    "Curl de bíceps con mancuernas": { m: "codo", sentido: -1, amp: 40, vista: "De frente o de lado, de la cabeza a las caderas en el cuadro.",
+    "Curl de bíceps con mancuernas": { m: "codo", sentido: -1, amp: 40, porBrazo: true, vista: "De frente, con los dos brazos y las caderas en el cuadro.",
       claves: [{ si: (x) => x.hombro != null && x.hombro > 40, txt: "Mantén los brazos cerca del cuerpo." },
         { si: (x, b) => x.tronco != null && b.tronco != null && Math.abs(x.tronco - b.tronco) > 12, txt: "Evita balancear el tronco." }] },
-    "Press de hombros con mancuernas": { m: "codo", sentido: 1, amp: 35, vista: "De frente, de las manos arriba a las caderas en el cuadro.",
+    "Press de hombros con mancuernas": { m: "codo", sentido: 1, amp: 35, porBrazo: true, vista: "De frente, de las manos arriba a las caderas en el cuadro.",
       claves: [{ si: (x, b) => x.tronco != null && b.tronco != null && Math.abs(x.tronco - b.tronco) > 12, txt: "Evita compensar inclinándote hacia atrás." }] },
-    "Elevaciones laterales": { m: "hombro", sentido: 1, amp: 30, vista: "De frente, de la cabeza a las caderas en el cuadro.", tempoMin: 1.5, txtTempo: "Baja lentamente." },
+    "Elevaciones laterales": { m: "hombro", sentido: 1, amp: 30, porBrazo: true, vista: "De frente, de la cabeza a las caderas en el cuadro.", tempoMin: 1.5, txtTempo: "Baja lentamente." },
     "Peso muerto con mancuernas": { m: "cadera", sentido: -1, amp: 30, vista: "De lado, con el cuerpo entero en el cuadro.",
       claves: [{ si: (x) => x.rodilla != null && x.rodilla < 115, txt: "Rodillas solo levemente flexionadas: lleva las caderas hacia atrás." }] },
     "Puente de glúteos en el suelo": R_PUENTE, "Hip thrust · por incorporar": R_PUENTE,
@@ -216,6 +227,62 @@
       get ultimoTempo() { return tempos.length ? tempos[tempos.length - 1] : null; },
       get ultimoRecorrido() { return amps.length ? amps[amps.length - 1] : null; },
       ajustar(n) { reps = Math.max(0, reps + n); },
+    };
+  }
+
+  /** Contador para ejercicios de brazos: cuenta cada brazo por separado y la serie se completa cuando los dos
+      llegan al objetivo. Así vale igual subir los dos a la vez, alternarlos o hacer primero uno y luego el otro.
+      Con `acompanar` (ejercicios que se hacen con los dos brazos a la vez): si un brazo cuenta una repetición y el
+      otro se movió a la par durante ella, aunque su recorrido medido no alcance para contarla por sí solo, se toma
+      como una repetición con los dos brazos. Sin `acompanar` (un brazo a la vez) cada brazo cuenta solo lo suyo. */
+  function crearContadorPorLado(regla, objetivo, acompanar) {
+    const lado = Object.assign({}, regla, { amp: regla.amp * 0.85 });    // un brazo solo suele recorrer algo menos que el promedio
+    const c = { izq: crearContadorAngulo(lado), der: crearContadorAngulo(lado) };
+    const hist = { izq: [], der: [] }, tEspejo = { izq: -9, der: -9 }, tPropia = { izq: -9, der: -9 };
+    const VENT = 1.3, MOV = lado.amp * 0.5;
+    let activo = null;
+    const rango = (k) => { const h = hist[k]; if (h.length < 3) return 0; let a = Infinity, b = -Infinity; h.forEach((x) => { if (x[1] < a) a = x[1]; if (x[1] > b) b = x[1]; }); return b - a; };
+    /** Correlación entre los dos brazos en la ventana: cerca de 1 si suben y bajan juntos, negativa si se alternan. */
+    function juntos() {
+      const a = hist.izq, b = hist.der, n = Math.min(a.length, b.length);
+      if (n < 4) return 0;
+      let sa = 0, sb = 0; for (let i = 1; i <= n; i++) { sa += a[a.length - i][1]; sb += b[b.length - i][1]; }
+      const ma = sa / n, mb = sb / n; let num = 0, da = 0, db = 0;
+      for (let i = 1; i <= n; i++) { const x = a[a.length - i][1] - ma, y = b[b.length - i][1] - mb; num += x * y; da += x * x; db += y * y; }
+      return da && db ? num / Math.sqrt(da * db) : 0;
+    }
+    function uno(k, v, t) {
+      if (v == null) return false;
+      const h = hist[k]; h.push([t, v]); while (h.length && t - h[0][0] > VENT) h.shift();
+      if (c[k].reps >= objetivo + 5 || !c[k].push(v, t)) return false;
+      if (t - tEspejo[k] < VENT) { c[k].ajustar(-1); return false; }      // esa repetición ya se le sumó por acompañar al otro brazo
+      tPropia[k] = t;
+      return true;
+    }
+    return {
+      porLado: true,
+      /** Devuelve "izq", "der" o "ambos" si se acaba de contar una repetición; si no, "". */
+      push(vi, vd, t) {
+        const a = uno("izq", vi, t), b = uno("der", vd, t);
+        if (a !== b) {                                                     // contó un solo brazo: ¿el otro también se movía?
+          const k = a ? "izq" : "der", o = a ? "der" : "izq";
+          if (acompanar && rango(o) >= MOV && juntos() > 0.5 && t - tPropia[o] > VENT && c[o].reps < c[k].reps) { c[o].ajustar(1); tEspejo[o] = t; activo = k; return "ambos"; }
+          activo = k; return k;
+        }
+        if (a && b) { activo = c.izq.reps <= c.der.reps ? "izq" : "der"; return "ambos"; }
+        return "";
+      },
+      get izq() { return c.izq.reps; },
+      get der() { return c.der.reps; },
+      get activo() { return activo; },
+      /** Número que se muestra: la cuenta del brazo que se está moviendo. */
+      get reps() { return activo ? c[activo].reps : 0; },
+      get completo() { return c.izq.reps >= objetivo && c.der.reps >= objetivo; },
+      /** Brazo que falta cuando el otro ya llegó al objetivo; null si no aplica. */
+      get pendiente() { return c.izq.reps >= objetivo && c.der.reps < objetivo ? "der" : c.der.reps >= objetivo && c.izq.reps < objetivo ? "izq" : null; },
+      get avance() { return Math.max(c.izq.avance, c.der.avance); },
+      get ultimoTempo() { return activo ? c[activo].ultimoTempo : null; },
+      ajustar(n) { const k = this.pendiente || activo || "izq"; c[k].ajustar(n); activo = k; },
     };
   }
 
@@ -314,7 +381,7 @@
   /* ---------------- Estado ---------------- */
   const LIBRES = ["Sentadilla", "Flexiones de brazos", "Curl de bíceps con mancuernas", "Press de hombros con mancuernas", "Elevaciones laterales", "Otro movimiento vertical"];
   const KEY = "hh-coach-v2";
-  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "", lista: "grilla", oir: false };
+  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "", lista: "grilla", oir: false, uni: {} };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* noop */ }
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* noop */ } };
   const SENS = [3.4, 2.8, 2.2, 1.7, 1.3];
@@ -330,6 +397,14 @@
     try { const u = new root.SpeechSynthesisUtterance(String(txt)); u.lang = "es-ES"; u.rate = 1.1; root.speechSynthesis.cancel(); root.speechSynthesis.speak(u); } catch (e) { /* noop */ }
   }
   const pasoActual = () => (L.plan ? L.plan.pasos[L.i] : null);
+  /* Un brazo a la vez: por defecto en el curl de bíceps; se cambia por ejercicio desde la sesión. */
+  const UNI_DEF = { "Curl de bíceps con mancuernas": true };
+  const deBrazo = (p) => !!(p && p.pose && p.pose.porBrazo);
+  const unBrazo = (p) => deBrazo(p) && (p.nombre in S.uni ? !!S.uni[p.nombre] : !!UNI_DEF[p.nombre]);
+  /** true si la serie se hace en dos tandas (lado 1 y lado 2) marcadas por la aplicación. Con cámara y postura no hace
+      falta en los ejercicios de brazo: el contador por lado ya separa los dos brazos. */
+  const dosTandas = (p) => !!(p && (p.porLado || (unBrazo(p) && !(L.cont && L.cont.porLado))));
+  const palabraLado = (p) => (deBrazo(p) ? "brazo" : "lado");
   function planLibre() {
     const nombre = LIBRES[S.ej] || LIBRES[0];
     return { id: "libre", nombre, origen: "Ejercicio libre", pasos: [{ nombre, dosis: `${S.series} x ${S.reps}`, series: S.series, reps: S.reps, repsMax: 0, seg: 0, porLado: false,
@@ -517,7 +592,11 @@
     else if (Date.now() - L.tAviso > 2500) mensaje(p.seg ? "Bien. Sigue respirando." : consejoPose(L.cont, p));
     if (p.pose.estatico) return;
     const bar = $("coBar"); if (bar) bar.style.transform = `translateY(${(46 - 92 * L.cont.avance).toFixed(1)}px)`;
-    if (L.cont.push(val, (Date.now() - L.t0) / 1000)) {
+    const t = (Date.now() - L.t0) / 1000;
+    let contada;
+    if (L.cont.porLado) { const d = medidaPorLado(lm, p.pose.m, v.videoWidth / v.videoHeight); contada = L.cont.push(d.izq, d.der, t); }
+    else contada = L.cont.push(val, t);
+    if (contada) {
       if (p.pose.tempoMin && L.cont.ultimoTempo != null && L.cont.ultimoTempo < p.pose.tempoMin) mensaje(p.pose.txtTempo, true);
       alContar();
     }
@@ -537,6 +616,16 @@
     const n = $("coNum"); if (n) { n.textContent = c.reps; n.classList.remove("pop"); void n.offsetWidth; n.classList.add("pop"); }
     if (!(modelo && p.pose) && Date.now() - L.tAviso > 2500) mensaje(consejo(c, p.reps));
     const t = $("coTempo"); if (t) t.textContent = c.ultimoTempo ? c.ultimoTempo.toFixed(1) + " s por repetición" : "";
+    if (c.porLado) {
+      const lados = $("coLados"); if (lados) lados.textContent = `izquierdo ${c.izq} · derecho ${c.der}`;
+      if (c.completo) finSerie();
+      else if (c.pendiente && L.cambio !== c.pendiente) {        // un brazo terminó y el otro no: toca cambiar
+        L.cambio = c.pendiente;
+        avisar("cambio"); hablar("Cambia de brazo");
+        mensaje(`Cambia de brazo: ahora el ${c.pendiente === "izq" ? "izquierdo" : "derecho"}.`, true); L.tAviso = Date.now() + 4000;
+      }
+      return;
+    }
     if (c.reps >= (p.repsMax || p.reps)) finSerie();
   }
 
@@ -558,22 +647,25 @@
   }
   function empezarSerie() {
     const p = pasoActual();
-    L.cont = modelo && L.camara && p.pose && !p.pose.estatico ? crearContadorAngulo(p.pose) : crearContador({ minAmp: SENS[S.sens] });
+    const conPose = modelo && L.camara && p.pose && !p.pose.estatico;
+    L.cont = conPose && p.pose.porBrazo ? crearContadorPorLado(p.pose, p.repsMax || p.reps, !unBrazo(p)) : conPose ? crearContadorAngulo(p.pose) : crearContador({ minAmp: SENS[S.sens] });
+    L.cambio = null;
     L.prev = null; L.t0 = Date.now(); L.base = {}; L.sinVer = 0; L.aviso = ""; L.tAviso = 0;
     V.prefijo = V.oido;
     L.estado = "contando";
     if (p.seg) { L.fin = Date.now() + p.seg * 1000; L.seg = -1; }
-    avisar("trabajo"); decir(L.lado === 2 ? "Otro lado" : "Empieza");
+    avisar("trabajo"); decir(L.lado === 2 ? "Otro " + palabraLado(p) : "Empieza");
     pintar();
   }
   function finSerie() {
     const p = pasoActual();
-    const hechas = p.seg ? p.seg : L.camara || (V.activo && L.cont.reps > 0) ? L.cont.reps : p.reps;
-    if (p.porLado && L.lado === 1) {
+    const dos = dosTandas(p);
+    const hechas = p.seg ? p.seg : L.cont.porLado ? `${L.cont.izq} + ${L.cont.der}` : L.camara || (V.activo && L.cont.reps > 0) ? L.cont.reps : p.reps;
+    if (dos && L.lado === 1) {
       L.hechas[L.i].push(hechas); L.lado = 2;
-      L.estado = "lado"; L.fin = Date.now() + 5000; L.seg = -1; avisar("descanso"); decir("Cambia de lado"); pintar(); return;
+      L.estado = "lado"; L.fin = Date.now() + 5000; L.seg = -1; avisar("cambio"); hablar("Cambia de " + palabraLado(p)); pintar(); return;
     }
-    if (p.porLado) L.hechas[L.i][L.hechas[L.i].length - 1] += " + " + hechas; else L.hechas[L.i].push(hechas);
+    if (dos) L.hechas[L.i][L.hechas[L.i].length - 1] += " + " + hechas; else L.hechas[L.i].push(hechas);
     L.lado = 1;
     const ultimoPaso = L.i >= L.plan.pasos.length - 1;
     if (L.serie >= p.series && ultimoPaso) return terminar(true);
@@ -640,7 +732,7 @@
     return `<h2 class="section-title">${esc(r.nombre)}</h2>
       <p class="section-sub">${esc(r.origen)} · unos ${minutos(r)} min</p>
       ${botonesInicio(r.id)}
-      <ol class="co-pasos">${r.pasos.map((p) => `<li><b>${esc(p.nombre)}</b><span class="co-dosis">${esc(p.dosis)}</span>
+      <ol class="co-pasos">${r.pasos.map((p) => `<li><b>${esc(p.nombre)}</b><span class="co-dosis">${esc(p.dosis)}${unBrazo(p) ? " · un brazo a la vez" : ""}</span>
         <small>Descanso de referencia: ${esc(p.rango)}${p.alt ? ` · O bien: ${esc(p.alt)}` : ""}</small>
         <small>${p.seg ? "Por tiempo" : p.pose ? "Con cámara: conteo por postura" : "Con cámara: conteo por movimiento"}</small></li>`).join("")}</ol>
       <p class="rt-dim">Si aparece dolor, mantén una intensidad leve (hasta 3/10) que no aumente con las repeticiones. Si sube, ajusta o detén ese ejercicio.</p>
@@ -667,11 +759,12 @@
     const contando = L.estado === "contando";
     const porVoz = !L.camara && V.activo;
     const num = contando && !p.seg ? (L.camara || porVoz ? L.cont.reps : p.reps) : Math.max(0, Math.ceil((L.fin - Date.now()) / 1000));
-    const fase = L.estado === "previa" ? "Prepárate" : L.estado === "descanso" ? "Descanso" : L.estado === "lado" ? "Cambia de lado" : p.nombre;
+    const pl = palabraLado(p), dos = dosTandas(p), doble = contando && L.cont && L.cont.porLado;
+    const fase = L.estado === "previa" ? "Prepárate" : L.estado === "descanso" ? "Descanso" : L.estado === "lado" ? "Cambia de " + pl : p.nombre;
     const meta = contando
-      ? `${p.seg ? "segundos" : L.camara || porVoz ? "de " + (p.repsMax ? p.reps + "-" + p.repsMax : p.reps) : "repeticiones"} · serie ${L.serie} de ${p.series}${p.porLado ? " · lado " + L.lado + " de 2" : ""}`
+      ? `${p.seg ? "segundos" : L.camara || porVoz ? "de " + (p.repsMax ? p.reps + "-" + p.repsMax : p.reps) : "repeticiones"} ${doble ? " por brazo" : ""} · serie ${L.serie} de ${p.series}${dos ? ` · ${pl} ${L.lado} de 2` : ""}`
       : `Sigue: ${p.nombre} · serie ${L.serie} de ${p.series}`;
-    const msg = contando ? (p.seg ? p.clave : L.camara ? (p.pose ? p.pose.vista : "Mantén el teléfono fijo.") : p.clave ? "Clave: " + p.clave : "") : L.estado === "descanso" ? "Respira. La siguiente serie empieza sola." : L.estado === "lado" ? "Mismo número de repeticiones con el otro lado." : (p.pose && L.camara ? p.pose.vista : p.d);
+    const msg = contando ? (p.seg ? p.clave : L.camara ? (p.pose ? p.pose.vista : "Mantén el teléfono fijo.") : p.clave ? "Clave: " + p.clave : "") : L.estado === "descanso" ? "Respira. La siguiente serie empieza sola." : L.estado === "lado" ? `Mismo número de repeticiones con el otro ${pl}.` : (p.pose && L.camara ? p.pose.vista : p.d);
     return `<div class="co-top"><span>${esc(plan.nombre)}</span><span>Ejercicio ${L.i + 1} de ${plan.pasos.length}</span></div>
       <div class="co-stage co-${L.estado} ${L.camara ? "" : "co-nocam"}" data-noswipe>
         ${L.camara ? `<video id="coVideo" class="${S.cara === "user" ? "espejo" : ""}" playsinline muted autoplay></video><canvas id="coCanvas" class="${S.cara === "user" ? "espejo" : ""}"></canvas>` : ""}
@@ -679,6 +772,7 @@
           <span class="co-fase">${esc(fase)}</span>
           <span class="co-num" id="coNum">${num}</span>
           <span class="co-meta">${esc(meta)}</span>
+          ${doble ? `<span class="co-meta" id="coLados">izquierdo ${L.cont.izq} · derecho ${L.cont.der}</span>` : ""}
         </div>
         ${contando && L.camara && !p.seg ? `<div class="co-meter" aria-hidden="true"><i id="coBar"></i></div>` : ""}
       </div>
@@ -700,6 +794,8 @@
       </div>
       <details class="rt-opts"><summary>Cómo se hace</summary>
         <p>${esc(p.d || "")}</p>${p.clave ? `<p class="rt-dim">Clave: ${esc(p.clave)}</p>` : ""}${p.alt ? `<p class="rt-dim">O bien: ${esc(p.alt)}</p>` : ""}
+        ${deBrazo(p) ? `<label><input type="checkbox" data-co-campo="uni" data-n="${esc(p.nombre)}" ${unBrazo(p) ? "checked" : ""}> Un brazo a la vez: ${p.reps} y cambio de brazo</label>
+          <p class="rt-dim">Marcada: cada brazo debe llegar a ${p.reps}; al terminar uno, la aplicación avisa «Cambia de brazo». Sin marcar: la serie es con los dos brazos a la vez. Se aplica desde la siguiente serie.</p>` : ""}
         <label><input type="checkbox" data-co-campo="voz" ${S.voz ? "checked" : ""}> Contar en voz alta</label>
         <label class="co-range"><span>Sensibilidad (conteo por movimiento)</span><input type="range" min="0" max="4" step="1" value="${S.sens}" data-co-campo="sens" data-noswipe></label>
       </details>`;
@@ -754,6 +850,7 @@
     if (!d.coCampo || !t.closest(".co")) return;
     if (d.coCampo === "voz") S.voz = t.checked;
     else if (d.coCampo === "oir") S.oir = t.checked;
+    else if (d.coCampo === "uni") { S.uni = S.uni || {}; S.uni[d.n] = t.checked; }
     else if (d.coCampo === "ej") S.ej = +t.value;
     else if (d.coCampo === "sens") S.sens = Math.max(0, Math.min(4, +t.value));
     else { const n = Math.round(+t.value); S[d.coCampo] = Math.max(+d.min, Math.min(+d.max, isFinite(n) ? n : +d.min)); t.value = S[d.coCampo]; }
@@ -774,7 +871,7 @@
   /** true durante una sesión (la navegación por gestos se desactiva). */
   const activo = () => !!(L.plan && L.estado !== "config" && L.estado !== "fin");
 
-  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, numerosEn, ordenEn, cuentaPorVoz, rutinas, rutina, paso, miniatura, _oir: oir, _V: V, PORTADA, POSE, P, AW, AH,
+  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, crearContadorPorLado, medidaPorLado, numerosEn, ordenEn, cuentaPorVoz, rutinas, rutina, paso, miniatura, _oir: oir, _V: V, PORTADA, POSE, P, AW, AH,
     _modelo: () => cargarModelo(), _L: L };
   root.CoachUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

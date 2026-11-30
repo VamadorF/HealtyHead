@@ -84,6 +84,42 @@ assert.strictEqual(simularPose(C.POSE["Curl de bíceps con mancuernas"], "codo",
 assert.strictEqual(simularPose(C.POSE["Curl de bíceps con mancuernas"], "codo", 8, 165, 140, 2), 0, "un curl de 25° de recorrido no cuenta");
 assert.strictEqual(simularPose(C.POSE["Press de hombros con mancuernas"], "codo", 10, 80, 170, 2), 10, "10 press: el codo se extiende y vuelve");
 
+/* ---------- Brazos por separado: 8 con uno y cambio, alternados o los dos a la vez ---------- */
+const CURL = C.POSE["Curl de bíceps con mancuernas"];
+/** Un codo que hace `n` repeticiones entre 165° y 45° empezando en el segundo `t0`; fuera de ese tramo queda extendido. */
+const codo = (t, t0, n, T) => (t < t0 || t > t0 + n * T ? 165 : 165 - 120 * (1 - Math.cos((2 * Math.PI * (t - t0)) / T)) / 2);
+function simularBrazos(izq, der, dur, acompanar) {
+  const c = C.crearContadorPorLado(CURL, 8, !!acompanar), hitos = {};
+  for (let i = 0; i <= dur * 12; i++) {
+    const t = i / 12;
+    c.push(izq(t), der(t), t);
+    if (c.pendiente && !hitos.cambio) hitos.cambio = { t: Math.round(t), izq: c.izq, der: c.der, pendiente: c.pendiente };
+    if (c.completo && !hitos.fin) hitos.fin = Math.round(t);
+  }
+  return { c, hitos };
+}
+let r = simularBrazos((t) => codo(t, 1, 8, 2), (t) => codo(t, 20, 8, 2), 40);          // primero el izquierdo, luego el derecho
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.completo], [8, 8, true], "8 con un brazo y 8 con el otro");
+assert.deepStrictEqual([r.hitos.cambio.izq, r.hitos.cambio.der, r.hitos.cambio.pendiente], [8, 0, "der"], "al llegar a 8 con un brazo pide el otro, no termina");
+assert.ok(r.hitos.fin > 30, "la serie no termina hasta completar el segundo brazo");
+r = simularBrazos((t) => codo(t, 1, 8, 2), (t) => codo(t, 1, 8, 2), 20);              // los dos a la vez
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.completo, r.hitos.cambio], [8, 8, true, undefined], "los dos brazos a la vez: 8 y termina, sin pedir cambio");
+r = simularBrazos((t) => codo(t, 1, 8, 4), (t) => codo(t, 3, 8, 4), 40);              // alternados
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.completo], [8, 8, true], "alternados: 8 por brazo");
+r = simularBrazos((t) => codo(t, 1, 8, 2), () => null, 20);                            // solo se ve un brazo
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.completo, r.c.pendiente], [8, 0, false, "der"], "si solo se ve un brazo, pide el otro");
+r = simularBrazos((t) => codo(t, 1, 8, 2), (t) => 165 - (165 - codo(t, 1, 8, 2)) * 0.3, 20, true);   // los dos a la vez, pero un brazo se mide con poco recorrido
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.completo, r.hitos.cambio], [8, 8, true, undefined], "si el otro brazo se mueve a la par, cuenta para los dos y no pide cambio");
+r = simularBrazos((t) => codo(t, 1, 8, 2), (t) => 165 + 4 * Math.sin(t * 3), 20, true);                // un brazo trabaja y el otro apenas oscila
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.pendiente], [8, 0, "der"], "un brazo casi quieto no se cuenta por acompañar");
+r = simularBrazos((t) => codo(t, 1, 8, 4), (t) => codo(t, 3, 8, 4), 40, true);
+assert.deepStrictEqual([r.c.izq, r.c.der], [8, 8], "alternados no se duplican aunque se permita acompañar");
+r = simularBrazos((t) => codo(t, 1, 8, 2), (t) => 165 - (165 - codo(t, 1, 8, 2)) * 0.22, 20, false);
+assert.deepStrictEqual([r.c.izq, r.c.der, r.c.pendiente], [8, 0, "der"], "en modo un brazo a la vez, cada brazo cuenta solo lo suyo");
+const ml = C.medidaPorLado(esqueleto(175, 60), "codo", 1);
+assert.ok(Math.abs(ml.izq - 60) < 1 && Math.abs(ml.der - 60) < 1);
+assert.ok(CURL.porBrazo && C.POSE["Elevaciones laterales"].porBrazo && C.POSE["Press de hombros con mancuernas"].porBrazo && !C.POSE["Sentadilla"].porBrazo);
+
 /* ---------- Rutinas recomendadas de la guía ---------- */
 const hoy = C.rutina("superior-3");
 assert.strictEqual(hoy.nombre, "Brazos y hombros");
@@ -133,6 +169,7 @@ const inicio = C.render([]);
 assert.ok(inicio.includes("Rutinas recomendadas") && inicio.includes("Brazos y hombros") && inicio.includes("#/coach/superior-3"));
 assert.ok(inicio.includes("co-ruts grilla") && inicio.includes('data-co="vista"') && inicio.includes("co-thumb"));
 const det = C.render(["superior-3"]);
+assert.ok(det.includes("3 x 8 · un brazo a la vez"), "el curl se anuncia de a un brazo");
 assert.ok(det.includes("Empezar con cámara") && det.includes("Empezar sin cámara") && det.includes("3 x 8") && det.includes("DEMO"));
 
 console.log("coach ok · movimiento, postura y", C.rutinas().length, "rutinas de la guía");

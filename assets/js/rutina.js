@@ -107,11 +107,12 @@
     "quedan-10": () => { tono(440, 0, 0.09, 0.2); tono(440, 0.16, 0.09, 0.2); },
     trabajo: () => { tono(660, 0, 0.13, 0.32); tono(990, 0.15, 0.42, 0.34); },                 // ascendente: empieza el trabajo
     descanso: () => { tono(660, 0, 0.16, 0.32); tono(415, 0.18, 0.5, 0.34); },                 // descendente: toca descanso
-    rep: () => tono(740, 0, 0.07, 0.22, "triangle"),                                            // una repetición contada (Coach)
+    rep: () => tono(740, 0, 0.07, 0.22, "triangle"),
+    cambio: () => { tono(587, 0, 0.11, 0.3); tono(587, 0.17, 0.11, 0.3); tono(880, 0.34, 0.34, 0.32); },   // cambio de brazo o de lado (Coach)                                            // una repetición contada (Coach)
     fin: () => [523, 659, 784, 1047].forEach((f, i) => tono(f, i * 0.16, i === 3 ? 0.7 : 0.18, 0.34)),
   };
   const VOZ = { trabajo: "Trabajo", descanso: "Descanso", fin: "Rutina completa" };
-  const VIBRA = { trabajo: [220], descanso: [90, 70, 90], fin: [200, 90, 200, 90, 400], "por-empezar": [30], "por-acabar": [30] };
+  const VIBRA = { cambio: [80, 60, 80, 60, 200], trabajo: [220], descanso: [90, 70, 90], fin: [200, 90, 200, 90, 400], "por-empezar": [30], "por-acabar": [30] };
   function avisar(tipo) {
     if (!tipo) return;
     if (S.sonido && SONIDOS[tipo]) SONIDOS[tipo]();

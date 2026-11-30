@@ -1040,6 +1040,7 @@ function viewDocumentacion() {
           <li>Ejercicios sin regla de postura (bicho muerto, press Pallof, empuje con estocada, serrucho, plancha lateral) y cualquier ejercicio si el modelo no carga: se cuentan por movimiento vertical, comparando perfiles de brillo entre fotogramas.</li>
           <li>El video se procesa en el dispositivo; no se envía ni se guarda.</li>
         </ul>
+        <p><b>Ejercicios de brazos.</b> En curl de bíceps, press de hombros y elevaciones laterales, la cámara cuenta cada brazo por separado y la serie termina cuando los dos llegan al objetivo. Con «Un brazo a la vez» (activado por defecto en el curl de bíceps), al completar un brazo la aplicación avisa «Cambia de brazo» y espera al otro; sin cámara, la serie se divide en dos tandas. Sin esa opción, si un brazo se mueve a la par del otro se toma como una repetición con los dos. La opción se cambia por ejercicio en «Cómo se hace», durante la sesión.</p>
         <p><b>Contar por voz.</b> Sin cámara, la aplicación puede escuchar los números que dices («uno», «dos», «tres»…) y llevar la cuenta. La cuenta solo avanza y como mucho tres de una vez; «llevo ocho» la fija en ocho, «listo» termina la serie o el descanso y «¿cuánto llevo?» la dice en voz alta.</p>
         <ul>
           <li>Usa el reconocimiento de voz del navegador. Según el navegador, el audio puede enviarse a su servicio de reconocimiento (en Chrome, a Google) y necesitar conexión; la aplicación no lo guarda.</li>
