@@ -31,6 +31,8 @@ pre, table { max-width: 100%; }
   .search-results { position: fixed; top: 54px; left: 8px; right: 8px; width: auto; max-width: none; max-height: 60vh; overflow-y: auto; }
   .search-results a { min-height: 44px; align-items: center; }
   .nav-toggle { display: none; }               /* lo reemplaza "Más" en la barra inferior */
+  /* Sin desenfoque en la barra superior: el filtro la convertiría en contenedor del menú fijo «Más» */
+  .topbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--topbar-bg); }
   .theme-toggle { min-width: 38px; min-height: 38px; }
 
   /* Evita el zoom automático de iOS al enfocar campos */
@@ -93,6 +95,11 @@ pre, table { max-width: 100%; }
   .tabbar .active svg { transform: translateY(-1px) scale(1.06); }
   .tabbar a:active svg, .tabbar button:active svg { transform: scale(.86); }
   .tabbar svg, .tabbar span { position: relative; }
+
+  /* Rutina: acceso destacado en el centro de la barra */
+  .tabbar .tab-main::before { display: none; }
+  .tabbar .tab-main svg { box-sizing: content-box; padding: 4px 13px; border-radius: 14px; background: var(--brand); color: #fff; }
+  .tabbar .tab-main, .tabbar .tab-main.active { color: var(--brand); }
 
   /* "Más": el menú completo como hoja inferior */
   .topnav, .topnav.open {
@@ -169,3 +176,10 @@ pre, table { max-width: 100%; }
   .nav-toggle { min-width: 42px; }
   .topsearch input { height: 38px; }
 }
+
+/* Transición direccional al navegar con gestos */
+html[data-nav="fwd"] #app.animate { animation: navFwd .26s cubic-bezier(.2, .8, .2, 1) both; }
+html[data-nav="back"] #app.animate { animation: navBack .26s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes navFwd { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes navBack { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { html[data-nav] #app.animate { animation: none !important; } }

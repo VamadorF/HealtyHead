@@ -160,32 +160,15 @@ function viewHome() {
       <div class="ec-ico">${svgIcon(UI_ICON[e.i] || MOTIF.fuerza, 24)}</div>
       <div class="ec-title">${e.t}</div><div class="ec-desc">${e.d}</div></a>`).join("");
 
-  const indice = [
-    ["#/rutina", "Rutina", "Cronómetro de trabajo y descanso con avisos sonoros."],
-    ["#/coach", "Coach · demo", "Cuenta repeticiones con la cámara."],
-    ["#/kine", "Mi librillo", "Cardio por intervalos. Pesas superior. Pesas inferior."],
-    ["#/entrenar", "Entrenar", "Plan semanal y sesión guiada."],
-    ["#/ejercicios", "Ejercicios", "1.324 ejercicios por grupo muscular."],
-    ["#/areas", "Áreas de salud", "Cardiovascular, nutrición, sueño, salud mental, fuerza, longevidad."],
-    ["#/tierlist", "Tier list", "Intervenciones ordenadas por evidencia."],
-    ["#/herramientas", "Herramientas", "Calculadoras de salud."],
-  ].map(([h, t, d], i) => `<a href="${h}" class="${i === 0 ? "first" : ""}"><span class="mi-n">${String(i + 1).padStart(2, "0")}</span><span class="mi-t"><b>${t}</b><small>${d}</small></span></a>`).join("");
   return `
-    <nav class="m-index" aria-label="Secciones">
-      <div class="mi-rule" aria-hidden="true">
-        <div class="mi-cap"><span>Esfuerzo percibido</span><span>referencia de la guía: 8 / 10</span></div>
-        <div class="mi-ticks"><i></i></div>
-        <div class="mi-nums"><span>0</span><span class="on">8</span><span>10</span></div>
-      </div>
-      ${indice}
-    </nav>
     <section class="hero reveal">
       <h1>Tu salud, organizada por <span>evidencia</span></h1>
       <p>Una base de datos de salud con la estructura de una guía de juego: cada área clínica reúne sus
       estrategias, la valoración de sus especialistas y una clasificación por nivel de evidencia. Empieza
       por lo que de verdad reduce el riesgo.</p>
       <div class="hero-cta">
-        <a class="btn primary" href="#/entrenar">Entrenar hoy</a>
+        <a class="btn primary" href="#/rutina">Iniciar rutina</a>
+        <a class="btn" href="#/entrenar">Entrenar hoy</a>
         <a class="btn" href="#/areas">Explorar áreas</a>
         <a class="btn" href="#/herramientas">Herramientas</a>
       </div>
@@ -199,8 +182,8 @@ function viewHome() {
       <div class="car-dots"></div>
     </div>
 
-    <div class="caps-head d-only">Explora Healthyhead</div>
-    <div class="entry-grid d-only">${entradas}</div>
+    <div class="caps-head">Explora Healthyhead</div>
+    <div class="entry-grid">${entradas}</div>
 
     <div class="caps-head">Áreas de salud</div>
     <div class="carousel row">

@@ -35,8 +35,8 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
   sonoros (a punto de empezar, inicio de trabajo, a punto de acabar, descanso y fin).
 - **Coach · demo** (`#/coach`): cuenta repeticiones con la cámara mediante un algoritmo de
   movimiento vertical que corre en el dispositivo. No reconoce la postura ni corrige la técnica.
-- **Móvil**: lenguaje visual «Regla» (blanco, negro y rojo), barra de pestañas inferior y gestos
-  (deslizar entre secciones, deslizar hacia abajo para cerrar).
+- **Móvil**: barra de pestañas inferior y gestos (deslizar entre secciones, deslizar hacia
+  abajo para cerrar).
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,
   bibliografía por área, fuentes en vivo, créditos y tratamiento de datos.
 - **Mi librillo** (`#/kine`): la guía entregada por el kinesiólogo (cardio por intervalos tipo
@@ -61,7 +61,6 @@ assets/js/rutina.js      # Cronómetro de rutina y avisos sonoros
 assets/js/coach.js       # Coach (demo): conteo de repeticiones con la cámara
 assets/js/gestures.js    # Gestos táctiles de navegación
 assets/css/rutina.css    # Estilos de Rutina y Coach
-assets/css/regla.css     # Lenguaje visual para teléfono
 assets/css/mobile.css    # Capa responsive: tamaños táctiles, barra de pestañas inferior, áreas seguras
 assets/js/app.js         # Router SPA + render + integración con la API
 vercel.json              # Cabeceras y empaquetado del dataset para Vercel
