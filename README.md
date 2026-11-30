@@ -48,6 +48,7 @@ assets/js/data.js        # "Base de datos": áreas, guías, builds, artículos, 
 assets/js/gym-catalog.js # Carga y filtro del dataset (sin depender de Python)
 assets/js/kine.js        # Mi librillo: contenido de la guía, temporizadores, registro e impresión
 assets/css/kine.css      # Estilos e impresión (carta) de Mi librillo
+assets/css/mobile.css    # Capa responsive: tamaños táctiles, barra de pestañas inferior, áreas seguras
 assets/js/app.js         # Router SPA + render + integración con la API
 vercel.json              # Cabeceras y empaquetado del dataset para Vercel
 ```

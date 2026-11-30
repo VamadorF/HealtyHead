@@ -1025,7 +1025,7 @@ function router() {
   startTipRotator();
   initCarousels();
   initReveal();
-  document.getElementById("topnav")?.classList.remove("open");
+  setNavOpen(false);
 
   if (needsFetch) {
     document.getElementById("recForm")?.addEventListener("submit", (e) => { e.preventDefault(); fetchRecomendaciones(); });
@@ -1057,6 +1057,12 @@ function setActiveNav(route) {
     articulos: "#/articulos", articulo: "#/articulos",
     recomendaciones: "#/recomendaciones", cheatsheet: "#/cheatsheet", especialistas: "#/especialistas" };
   document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === map[route]));
+  const tab = { "": "home", entrenar: "entrenar", kine: "kine", ejercicios: "ejercicios" }[route] || "mas";
+  document.querySelectorAll(".tabbar [data-tab]").forEach((t) => {
+    const on = t.dataset.tab === tab;
+    t.classList.toggle("active", on);
+    if (t.tagName === "A") { if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); }
+  });
 }
 
 /* ---------- Carrusel ---------- */
@@ -1157,9 +1163,20 @@ function initSearch() {
   input.addEventListener("focus", () => { if (input.value.trim()) box.classList.add("show"); });
 }
 
-document.getElementById("navToggle")?.addEventListener("click", () => {
-  document.getElementById("topnav")?.classList.toggle("open");
-});
+/* ---------- Menú (desplegable en tableta, hoja inferior en móvil) ---------- */
+function setNavOpen(open) {
+  const nav = document.getElementById("topnav");
+  if (!nav) return;
+  nav.classList.toggle("open", open);
+  document.getElementById("navScrim")?.classList.toggle("show", open);
+  document.getElementById("tabMore")?.setAttribute("aria-expanded", String(open));
+}
+const navIsOpen = () => !!document.getElementById("topnav")?.classList.contains("open");
+document.getElementById("navToggle")?.addEventListener("click", () => setNavOpen(!navIsOpen()));
+document.getElementById("tabMore")?.addEventListener("click", () => setNavOpen(!navIsOpen()));
+document.getElementById("navScrim")?.addEventListener("click", () => setNavOpen(false));
+document.getElementById("topnav")?.addEventListener("click", (e) => { if (e.target.closest("a")) setNavOpen(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setNavOpen(false); });
 
 /* ---------- Init ---------- */
 async function loadCovers() {
