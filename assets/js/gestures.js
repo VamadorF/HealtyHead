@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   if (typeof document === "undefined") return;
-  const TABS = ["#/", "#/entrenar", "#/rutina", "#/coach", "#/kine"];
+  const TABS = ["#/", "#/entrenar", "#/coach", "#/kine"];
   const MIN_X = 64, MAX_T = 650, BORDE = 22;
   let x0 = 0, y0 = 0, t0 = 0, ok = false, modo = "";
 
@@ -64,7 +64,8 @@
     ok = false;
     if (ev.touches.length !== 1 || !tactil()) return;
     const t = ev.touches[0], el = ev.target;
-    if (window.RutinaUI && RutinaUI.activo()) return;            // el reproductor tiene sus propios gestos
+    if (window.RutinaUI && RutinaUI.activo()) return;
+    if (window.CoachUI && CoachUI.activo()) return;              // no se cambia de sección en mitad de una sesión            // el reproductor tiene sus propios gestos
     x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
     if (el.closest("#topnav.open")) { modo = "hoja"; ok = true; return; }
     if (el.closest("#knZoom")) { modo = "zoom"; ok = true; return; }

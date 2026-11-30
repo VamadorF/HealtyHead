@@ -33,8 +33,10 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
 - **Cheatsheet global** y directorio de **especialistas**.
 - **Rutina** (`#/rutina`): cronómetro de trabajo y descanso por tiempo o por series, con avisos
   sonoros (a punto de empezar, inicio de trabajo, a punto de acabar, descanso y fin).
-- **Coach · demo** (`#/coach`): cuenta repeticiones con la cámara mediante un algoritmo de
-  movimiento vertical que corre en el dispositivo. No reconoce la postura ni corrige la técnica.
+- **Ejercicio** (`#/coach`): rutinas recomendadas de la guía del kinesiólogo para empezar en
+  tres toques, con o sin cámara. Con cámara, el **Coach (demo)** detecta la postura con MediaPipe
+  Pose Landmarker (servido desde `assets/vendor/mediapipe/`, sin peticiones a terceros) y cuenta
+  repeticiones por el ángulo de la articulación; si no hay regla de postura, cuenta por movimiento.
 - **Móvil**: barra de pestañas inferior y gestos (deslizar entre secciones, deslizar hacia
   abajo para cerrar).
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,

@@ -1,6 +1,7 @@
 "use strict";
 /** Coach (DEMO): el contador de repeticiones se prueba con fotogramas sintéticos. */
 const assert = require("assert");
+require("../assets/js/kine.js");
 const C = require("../assets/js/coach.js");
 const W = C.AW, H = C.AH, FPS = 15;
 
@@ -46,9 +47,65 @@ assert.strictEqual(simular(10, 2.0, 14, 3, 2), 10, "10 repeticiones con ruido de
 assert.strictEqual(simular(0, 2, 0, 3, 6), 0, "quieto no cuenta");
 assert.strictEqual(simular(10, 2.0, 1, 0, 1), 0, "un temblor de 1 fila no cuenta");
 
-/* Consejos */
+/* ---------- Postura ---------- */
+assert.ok(Math.abs(C.angulo({ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }) - 90) < 1e-6);
+assert.ok(Math.abs(C.angulo({ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 2 }) - 180) < 1e-6);
+
+/** Esqueleto de perfil con la rodilla flexionada `rod` grados y el codo `cod` grados (puntos izquierdo y derecho iguales). */
+function esqueleto(rod, cod, visible) {
+  const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0 }));
+  const rad = (g) => (g * Math.PI) / 180, set = (i, x, y) => { lm[i] = { x, y, z: 0, visibility: visible === false ? 0.1 : 0.95 }; };
+  const rodX = 0.5, rodY = 0.75;
+  const tob = [rodX, rodY + 0.2], cad = [rodX + 0.2 * Math.sin(rad(180 - rod)), rodY - 0.2 * Math.cos(rad(180 - rod))];
+  const hom = [cad[0], cad[1] - 0.25], codo = [hom[0], hom[1] + 0.13];
+  const mun = [codo[0] + 0.13 * Math.sin(rad(180 - cod)), codo[1] + 0.13 * Math.cos(rad(180 - cod))];
+  [[C.P.tobI, C.P.tobD, tob], [C.P.rodI, C.P.rodD, [rodX, rodY]], [C.P.cadI, C.P.cadD, cad], [C.P.hombroI, C.P.hombroD, hom], [C.P.codoI, C.P.codoD, codo], [C.P.munI, C.P.munD, mun]]
+    .forEach(([a, b, p]) => { set(a, p[0], p[1]); set(b, p[0], p[1]); });
+  return lm;
+}
+const m90 = C.medidas(esqueleto(90, 170), 1);
+assert.ok(Math.abs(m90.rodilla - 90) < 1 && Math.abs(m90.codo - 170) < 1, "ángulos de rodilla y codo");
+assert.strictEqual(C.medidas(esqueleto(90, 170, false), 1).rodilla, null, "sin puntos visibles no hay medida");
+
+/** Simula repeticiones variando un ángulo entre `a0` y `a1`. */
+function simularPose(regla, clave, ciclos, a0, a1, T) {
+  const cont = C.crearContadorAngulo(regla);
+  for (let i = 0; i <= ciclos * T * 12; i++) {
+    const a = a0 + (a1 - a0) * (1 - Math.cos((2 * Math.PI * i) / (T * 12))) / 2;
+    const lm = clave === "rodilla" ? esqueleto(a, 170) : esqueleto(175, a);
+    cont.push(C.medidas(lm, 1)[regla.m], i / 12);
+  }
+  return cont.reps;
+}
+assert.strictEqual(simularPose(C.POSE["Sentadilla"], "rodilla", 10, 172, 85, 2.5), 10, "10 sentadillas profundas");
+assert.strictEqual(simularPose(C.POSE["Sentadilla"], "rodilla", 6, 172, 135, 2.5), 6, "6 sentadillas a profundidad cómoda");
+assert.strictEqual(simularPose(C.POSE["Sentadilla"], "rodilla", 6, 172, 160, 2.5), 0, "una flexión de 12° no cuenta");
+assert.strictEqual(simularPose(C.POSE["Curl de bíceps con mancuernas"], "codo", 8, 165, 45, 2), 8, "8 curls por ángulo de codo");
+assert.strictEqual(simularPose(C.POSE["Curl de bíceps con mancuernas"], "codo", 8, 165, 140, 2), 0, "un curl de 25° de recorrido no cuenta");
+assert.strictEqual(simularPose(C.POSE["Press de hombros con mancuernas"], "codo", 10, 80, 170, 2), 10, "10 press: el codo se extiende y vuelve");
+
+/* ---------- Rutinas recomendadas de la guía ---------- */
+const hoy = C.rutina("superior-3");
+assert.strictEqual(hoy.nombre, "Brazos y hombros");
+assert.deepStrictEqual(hoy.pasos.map((p) => [p.nombre, p.series, p.reps, p.descanso]),
+  [["Curl de bíceps con mancuernas", 3, 8, 60], ["Elevaciones laterales", 3, 10, 60]]);
+assert.strictEqual(C.POSE["Serrucho (pull dorsal)"], undefined, "el serrucho se cuenta por movimiento: el codo casi no cambia de ángulo");
+assert.ok(hoy.pasos.every((p) => p.pose), "los dos ejercicios de Brazos y hombros tienen regla de postura");
+assert.strictEqual(C.rutinas().length, 8);
+assert.strictEqual(C.rutina("superior").pasos.length, 8);
+assert.strictEqual(C.rutina("inferior").pasos.length, 7);
+const inf = C.rutina("inferior").pasos;
+assert.strictEqual(inf[1].seg, 30, "la plancha frontal va por tiempo");
+assert.deepStrictEqual([inf[6].nombre, inf[6].reps, inf[6].repsMax], ["Puente de glúteos en el suelo", 8, 10], "hip thrust por incorporar → puente en suelo, 8-10");
+assert.strictEqual(C.rutina("superior").pasos[1].porLado, true, "Press Pallof: por lado");
+assert.strictEqual(C.rutina("superior").pasos[2].porLado, false, "alternadas totales no se duplica por lado");
+
+/* Consejos y vistas */
 const cont = C.crearContador();
 assert.ok(C.consejo(cont, 10).includes("Cuando quieras"));
-assert.ok(C.render().includes("DEMO") && C.render().includes("Activar cámara"));
+const inicio = C.render([]);
+assert.ok(inicio.includes("Rutinas recomendadas") && inicio.includes("Brazos y hombros") && inicio.includes("#/coach/superior-3"));
+const det = C.render(["superior-3"]);
+assert.ok(det.includes("Empezar con cámara") && det.includes("Empezar sin cámara") && det.includes("3 x 8") && det.includes("DEMO"));
 
-console.log("coach ok · conteo sintético correcto en 4 escenarios");
+console.log("coach ok · movimiento, postura y", C.rutinas().length, "rutinas de la guía");

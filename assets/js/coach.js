@@ -1,10 +1,14 @@
 /* ============================================================
-   HEALTHYHEAD — Coach (DEMO)
-   Cuenta repeticiones con la cámara mediante un algoritmo de
-   movimiento, sin modelos ni servidores: todo ocurre en el
-   dispositivo y el video no se envía ni se guarda.
+   HEALTHYHEAD — Ejercicio / Coach (DEMO)
+   Rutinas recomendadas listas para empezar, con o sin cámara.
+   Con cámara, el Coach detecta la postura (MediaPipe Pose
+   Landmarker, servido desde el propio sitio) y cuenta las
+   repeticiones por el ángulo de la articulación que trabaja.
+   Si el modelo no carga, o el ejercicio no tiene una regla de
+   postura, cuenta por movimiento vertical. Todo ocurre en el
+   dispositivo: el video no se envía ni se guarda.
 
-   Método: cada fotograma se reduce a 48×64 px en gris y se
+   Conteo por movimiento: cada fotograma se reduce a 48×64 px en gris y se
    resume en un perfil de brillo por filas. El desplazamiento
    vertical entre perfiles consecutivos se integra en una señal
    de posición; cada ciclo bajada-subida con amplitud suficiente
@@ -106,21 +110,160 @@
     return "Buen ritmo. Sigue.";
   }
 
-  /* ---------------- Estado y cámara ---------------- */
-  const EJ = [
-    ["Sentadilla", "Teléfono fijo a la altura de la cadera, de frente o de lado, con el cuerpo entero en el cuadro."],
-    ["Flexiones de brazos", "Teléfono fijo en el suelo, de lado, con tronco y brazos en el cuadro."],
-    ["Curl de bíceps", "Teléfono fijo de frente; acerca el cuadro al tronco y los brazos."],
-    ["Press de hombros", "Teléfono fijo de frente, con brazos y cabeza en el cuadro."],
-    ["Otro movimiento vertical", "Teléfono fijo; el movimiento debe subir y bajar dentro del cuadro."],
-  ];
-  const KEY = "hh-coach-v1";
-  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user" };
+  /* ---------------- Postura: ángulos y reglas por ejercicio (puro, comprobable) ---------------- */
+  const P = { hombroI: 11, hombroD: 12, codoI: 13, codoD: 14, munI: 15, munD: 16, cadI: 23, cadD: 24, rodI: 25, rodD: 26, tobI: 27, tobD: 28 };
+  const HUESOS = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+  const VIS = 0.5;
+  /** Ángulo en `b` (grados) entre los segmentos b→a y b→c. Con puntos 3D (z definida) el ángulo no depende de la
+      orientación respecto a la cámara; `asp` (ancho/alto) corrige los puntos 2D normalizados. */
+  function angulo(a, b, c, asp) {
+    const k = asp || 1, z = asp === "3d" ? 1 : 0, kx = z ? 1 : k;
+    const v1x = (a.x - b.x) * kx, v1y = a.y - b.y, v1z = z * ((a.z || 0) - (b.z || 0)), v2x = (c.x - b.x) * kx, v2y = c.y - b.y, v2z = z * ((c.z || 0) - (b.z || 0));
+    const n = Math.hypot(v1x, v1y, v1z) * Math.hypot(v2x, v2y, v2z);
+    if (!n) return 180;
+    return (Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y + v1z * v2z) / n))) * 180) / Math.PI;
+  }
+  const visto = (lm, ids) => ids.every((i) => lm[i] && (lm[i].visibility == null || lm[i].visibility >= VIS));
+  /** Ángulo de una articulación tomando el lado visible; si se ven los dos, `modo` decide: media, mínimo o máximo. */
+  function articulacion(lm, izq, der, asp, modo, pts) {
+    const v = [], q = pts || lm;
+    if (visto(lm, izq)) v.push(angulo(q[izq[0]], q[izq[1]], q[izq[2]], asp));
+    if (visto(lm, der)) v.push(angulo(q[der[0]], q[der[1]], q[der[2]], asp));
+    if (!v.length) return null;
+    return modo === "min" ? Math.min.apply(null, v) : modo === "max" ? Math.max.apply(null, v) : v.reduce((a, b) => a + b, 0) / v.length;
+  }
+  /** Medidas de postura (grados). `null` cuando los puntos necesarios no se ven.
+      `lm`: puntos normalizados de la imagen (con visibilidad). `mundo`: puntos 3D en metros del mismo fotograma;
+      si se entregan, los ángulos se calculan en 3D. */
+  function medidas(lm, asp, mundo) {
+    const q = mundo || lm, k = mundo ? "3d" : asp;
+    const A = (i, d, modo) => articulacion(lm, i, d, k, modo, q);
+    const m = {
+      codo: A([P.hombroI, P.codoI, P.munI], [P.hombroD, P.codoD, P.munD]),
+      rodilla: A([P.cadI, P.rodI, P.tobI], [P.cadD, P.rodD, P.tobD]),
+      rodillaMin: A([P.cadI, P.rodI, P.tobI], [P.cadD, P.rodD, P.tobD], "min"),
+      cadera: A([P.hombroI, P.cadI, P.rodI], [P.hombroD, P.cadD, P.rodD]),
+      hombro: A([P.cadI, P.hombroI, P.codoI], [P.cadD, P.hombroD, P.codoD]),          // separación del brazo respecto al tronco
+      linea: A([P.hombroI, P.cadI, P.tobI], [P.hombroD, P.cadD, P.tobD]),              // hombro-cadera-tobillo
+      tronco: null,                                                                     // inclinación del tronco respecto a la vertical
+    };
+    const lados = [[P.hombroI, P.cadI], [P.hombroD, P.cadD]].filter((l) => visto(lm, l));
+    if (lados.length) {
+      let sx = 0, sy = 0, sz = 0;
+      lados.forEach(([h, c]) => { sx += (q[h].x - q[c].x) * (mundo ? 1 : asp || 1); sy += q[c].y - q[h].y; sz += (q[h].z || 0) - (q[c].z || 0); });
+      m.tronco = (Math.atan2(Math.hypot(sx, mundo ? sz : 0), sy) * 180) / Math.PI;
+    }
+    return m;
+  }
+  /* Reglas por ejercicio. `m`: medida que se sigue. `sentido` −1: la repetición lleva la medida hacia abajo
+     (flexión) y vuelve; +1: hacia arriba y vuelve. `amp`: recorrido mínimo en grados para contar.
+     No se exige un ángulo absoluto: la guía pide una profundidad o altura cómoda.
+     `claves` aplican la indicación «Clave» de la guía con umbrales propios de la aplicación. */
+  const R_SENT = { m: "rodilla", sentido: -1, amp: 20, vista: "De lado o en diagonal, con el cuerpo entero en el cuadro." };
+  const R_FLEX = { m: "codo", sentido: -1, amp: 35, vista: "De lado, con hombros, caderas y pies en el cuadro.",
+    claves: [{ si: (x) => x.linea != null && x.linea < 150, txt: "Mueve el tronco como una unidad: no dejes caer la pelvis." }] };
+  const R_PUENTE = { m: "cadera", sentido: 1, amp: 15, vista: "De lado, con hombros, caderas y rodillas en el cuadro." };
+  const POSE = {
+    "Sentadilla": R_SENT, "Sentadilla libre": R_SENT, "Sentadilla goblet": R_SENT,
+    "Estocadas con mancuernas": { m: "rodillaMin", sentido: -1, amp: 30, vista: "De lado, con el cuerpo entero en el cuadro." },
+    "Flexiones de brazos": R_FLEX, "Flexiones con rodillas apoyadas": R_FLEX, "Flexiones inclinadas": R_FLEX,
+    "Curl de bíceps con mancuernas": { m: "codo", sentido: -1, amp: 40, vista: "De frente o de lado, de la cabeza a las caderas en el cuadro.",
+      claves: [{ si: (x) => x.hombro != null && x.hombro > 40, txt: "Mantén los brazos cerca del cuerpo." },
+        { si: (x, b) => x.tronco != null && b.tronco != null && Math.abs(x.tronco - b.tronco) > 12, txt: "Evita balancear el tronco." }] },
+    "Press de hombros con mancuernas": { m: "codo", sentido: 1, amp: 35, vista: "De frente, de las manos arriba a las caderas en el cuadro.",
+      claves: [{ si: (x, b) => x.tronco != null && b.tronco != null && Math.abs(x.tronco - b.tronco) > 12, txt: "Evita compensar inclinándote hacia atrás." }] },
+    "Elevaciones laterales": { m: "hombro", sentido: 1, amp: 30, vista: "De frente, de la cabeza a las caderas en el cuadro.", tempoMin: 1.5, txtTempo: "Baja lentamente." },
+    "Peso muerto con mancuernas": { m: "cadera", sentido: -1, amp: 30, vista: "De lado, con el cuerpo entero en el cuadro.",
+      claves: [{ si: (x) => x.rodilla != null && x.rodilla < 115, txt: "Rodillas solo levemente flexionadas: lleva las caderas hacia atrás." }] },
+    "Puente de glúteos en el suelo": R_PUENTE, "Hip thrust · por incorporar": R_PUENTE,
+    "Plancha frontal": { m: "linea", estatico: true, vista: "De lado, con hombros, caderas y pies en el cuadro.",
+      claves: [{ si: (x) => x.linea != null && x.linea < 155, txt: "Mantén el tronco alineado." }] },
+  };
+  /** Contador por ángulo: sigue los extremos de la medida y cuenta cuando, tras un recorrido de al menos `amp`
+      grados en el sentido del ejercicio, la medida empieza a volver. */
+  function crearContadorAngulo(regla) {
+    const s = regla.sentido < 0 ? -1 : 1, amps = [], tempos = [];
+    let y = null, dir = 0, ext = 0, base = 0, reps = 0, tPrev = null, tUlt = -1e9, pico = null;
+    const u = () => (amps.length < 2 ? regla.amp : Math.max(regla.amp, 0.45 * amps.slice(-5).sort((a, b) => a - b)[Math.floor(Math.min(5, amps.length) / 2)]));
+    return {
+      push(a, t) {
+        const v = s * a;
+        if (y === null) { y = v; ext = v; base = v; return false; }
+        y += 0.5 * (v - y);
+        const um = u();
+        if (dir <= 0) {                                        // en reposo o volviendo: se sigue el punto de partida
+          if (y < ext) ext = y;
+          if (y - ext > um * 0.5) { base = ext; dir = 1; ext = y; }
+        } else {                                               // en la ida: se sigue el extremo
+          if (y > ext) ext = y;
+          if (ext - y > um * 0.5) {
+            const rec = ext - base;
+            dir = -1; pico = ext; ext = y;
+            if (rec >= um && t - tUlt >= 0.5) {
+              reps++; amps.push(rec);
+              if (tPrev !== null) tempos.push(t - tPrev);
+              tPrev = t; tUlt = t;
+              return true;
+            }
+          }
+        }
+        return false;
+      },
+      get reps() { return reps; },
+      get valor() { return y === null ? null : s * y; },
+      /** 0 en el punto de partida, 1 en el extremo de la última repetición. */
+      get avance() { return y === null || pico === null || pico === base ? (dir > 0 ? 0.5 : 0) : Math.max(0, Math.min(1, (y - base) / (pico - base))); },
+      get ultimoTempo() { return tempos.length ? tempos[tempos.length - 1] : null; },
+      get ultimoRecorrido() { return amps.length ? amps[amps.length - 1] : null; },
+      ajustar(n) { reps = Math.max(0, reps + n); },
+    };
+  }
+
+  /* ---------------- Rutinas recomendadas (de la guía del kinesiólogo) ---------------- */
+  function paso(e) {
+    const usaAlt = !!(e.altPorDefecto && e.alt);
+    const nombre = usaAlt ? e.alt.nombre : e.nombre;
+    const m = /x\s*(\d+)(?:\s*-\s*(\d+))?/.exec(e.dosis) || [];
+    return {
+      nombre, dosis: e.dosis, series: e.series, seg: e.seg || 0,
+      reps: e.seg ? 0 : +(m[1] || 10), repsMax: m[2] ? +m[2] : 0,
+      porLado: /por lado/.test(e.dosis) && !/alternadas/.test(e.dosis),
+      descanso: e.descanso[0], rango: e.descanso.join("-") + " s",
+      d: usaAlt ? e.alt.d : e.d, clave: e.clave, alt: !usaAlt && e.alt ? e.alt.nombre : "",
+      pose: POSE[nombre] || null,
+    };
+  }
+  let _rutinas = null;
+  function rutinas() {
+    if (_rutinas) return _rutinas;
+    const K = root.KineUI, out = [];
+    if (K && K.PESAS) {
+      ["superior", "inferior"].forEach((ses) => {
+        const S0 = K.PESAS[ses];
+        S0.grupos.forEach((g, i) => out.push({ id: ses + "-" + (i + 1), nombre: g.t, origen: "Guía 02 · " + S0.titulo, pasos: g.ej.map(paso) }));
+        out.push({ id: ses, nombre: S0.titulo + " completa", origen: "Guía 02 · Pesas", pasos: [].concat.apply([], S0.grupos.map((g) => g.ej.map(paso))) });
+      });
+    }
+    _rutinas = out;
+    return out;
+  }
+  const rutina = (id) => rutinas().find((r) => r.id === id) || null;
+  function minutos(r) {
+    const s = r.pasos.reduce((a, p) => a + p.series * ((p.seg || p.reps * 3) * (p.porLado ? 2 : 1) + p.descanso), 0);
+    return Math.max(1, Math.round(s / 60));
+  }
+
+  /* ---------------- Estado ---------------- */
+  const LIBRES = ["Sentadilla", "Flexiones de brazos", "Curl de bíceps con mancuernas", "Press de hombros con mancuernas", "Elevaciones laterales", "Otro movimiento vertical"];
+  const KEY = "hh-coach-v2";
+  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* noop */ }
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* noop */ } };
   const SENS = [3.4, 2.8, 2.2, 1.7, 1.3];
 
-  const L = { estado: "config", serie: 1, cont: null, stream: null, timer: null, prev: null, t0: 0, fin: 0, seg: -1, error: "", totales: [] };
+  const L = { vista: "", estado: "config", plan: null, i: 0, serie: 1, lado: 1, cont: null, camara: false, stream: null, timer: null, prev: null,
+    t0: 0, fin: 0, seg: -1, error: "", fallos: 0, hechas: [], base: {}, sinVer: 0, aviso: "", tAviso: 0, pose: "no", lm: null, motivo: "" };
+  let modelo = null, cargando = null;
   const $ = (id) => (typeof document !== "undefined" ? document.getElementById(id) : null);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   const avisar = (t) => { if (root.RutinaUI) root.RutinaUI.avisar(t); };
@@ -128,158 +271,333 @@
     if (!S.voz) return;
     try { const u = new root.SpeechSynthesisUtterance(String(txt)); u.lang = "es-ES"; u.rate = 1.1; root.speechSynthesis.cancel(); root.speechSynthesis.speak(u); } catch (e) { /* noop */ }
   }
+  const pasoActual = () => (L.plan ? L.plan.pasos[L.i] : null);
+  function planLibre() {
+    const nombre = LIBRES[S.ej] || LIBRES[0];
+    return { id: "libre", nombre, origen: "Ejercicio libre", pasos: [{ nombre, dosis: `${S.series} x ${S.reps}`, series: S.series, reps: S.reps, repsMax: 0, seg: 0, porLado: false,
+      descanso: S.descanso, rango: S.descanso + " s", d: "", clave: "", alt: "", pose: POSE[nombre] || null }] };
+  }
 
+  /* ---------------- Cámara y modelo de postura ---------------- */
+  function cargarModelo() {
+    if (modelo) return Promise.resolve(modelo);
+    if (cargando) return cargando;
+    L.pose = "cargando";
+    const base = new URL("assets/vendor/mediapipe/", document.baseURI).href;
+    cargando = import(/* webpackIgnore: true */ base + "vision_bundle.mjs").then(async (mp) => {
+      const fs = await mp.FilesetResolver.forVisionTasks(base + "wasm");
+      const crear = (delegate) => mp.PoseLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: base + "pose_landmarker_lite.task", delegate }, runningMode: "VIDEO", numPoses: 1 });
+      try { modelo = await crear("GPU"); } catch (e) { modelo = await crear("CPU"); }
+      L.pose = "lista";
+      return modelo;
+    }).catch((e) => { L.pose = "error"; L.motivo = String(e && e.message || e); cargando = null; return null; })
+      .then((m) => { estadoPose(); return m; });
+    return cargando;
+  }
   async function abrirCamara() {
     L.error = "";
     try {
       if (!root.navigator.mediaDevices || !root.navigator.mediaDevices.getUserMedia) throw new Error("sin-soporte");
       cerrarCamara();
       L.stream = await root.navigator.mediaDevices.getUserMedia({ video: { facingMode: S.cara, width: { ideal: 480 }, height: { ideal: 640 } }, audio: false });
-      L.estado = "lista";
+      return true;
     } catch (e) {
-      L.estado = "config";
       L.error = e && e.message === "sin-soporte" ? "Este navegador no permite usar la cámara aquí. Se necesita una conexión segura (https)."
-        : e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "Permiso de cámara denegado. Actívalo en los ajustes del navegador para este sitio."
+        : e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "Permiso de cámara denegado. Puedes seguir sin cámara o activarlo en los ajustes del navegador."
         : e && e.name === "NotFoundError" ? "No se encontró ninguna cámara en este dispositivo."
         : "No se pudo abrir la cámara.";
+      return false;
     }
-    pintar();
   }
   function cerrarCamara() {
     if (L.stream) { L.stream.getTracks().forEach((t) => t.stop()); L.stream = null; }
-    if (L.timer) { clearInterval(L.timer); L.timer = null; }
   }
+  function parar() { if (L.timer) { clearInterval(L.timer); L.timer = null; } }
   function conectarVideo() {
     const v = $("coVideo");
     if (v && L.stream && v.srcObject !== L.stream) { v.srcObject = L.stream; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
   }
+  function estadoPose() {
+    const el = $("coPose"); if (!el) return;
+    const p = pasoActual();
+    el.textContent = !L.camara ? "" : L.pose === "cargando" ? "Cargando detección de postura…"
+      : L.pose === "error" ? "Sin modelo de postura: cuenta por movimiento."
+      : p && !p.pose ? "Este ejercicio se cuenta por movimiento."
+      : L.pose === "lista" ? "Detección de postura activa." : "";
+  }
+  function dibujar(lm) {
+    const cv = $("coCanvas"), v = $("coVideo");
+    if (!cv || !v) return;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const g = cv.getContext("2d");
+    g.clearRect(0, 0, w, h);
+    if (!lm || !v.videoWidth) return;
+    // el video usa object-fit: cover → misma transformación para los puntos
+    const k = Math.max(w / v.videoWidth, h / v.videoHeight), ox = (w - v.videoWidth * k) / 2, oy = (h - v.videoHeight * k) / 2;
+    const X = (p) => ox + p.x * v.videoWidth * k, Y = (p) => oy + p.y * v.videoHeight * k;
+    g.lineWidth = 3; g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.9)";
+    HUESOS.forEach(([a, b]) => { if (visto(lm, [a, b])) { g.beginPath(); g.moveTo(X(lm[a]), Y(lm[a])); g.lineTo(X(lm[b]), Y(lm[b])); g.stroke(); } });
+    g.fillStyle = "#5a9e88";
+    Object.keys(P).forEach((n) => { const p = lm[P[n]]; if (visto(lm, [P[n]])) { g.beginPath(); g.arc(X(p), Y(p), 5, 0, 6.3); g.fill(); } });
+  }
+  function mensaje(txt, fijo) {
+    const m = $("coMsg"); if (!m || !txt) return;
+    if (m.textContent !== txt) m.textContent = txt;
+    if (fijo) { L.aviso = txt; L.tAviso = Date.now(); }
+  }
+
+  /* ---------------- Bucle ---------------- */
   function bucle() {
-    if (L.timer) clearInterval(L.timer);
+    parar();
     const cv = document.createElement("canvas"); cv.width = AW; cv.height = AH;
     const g = cv.getContext("2d", { willReadFrequently: true });
     L.prev = null;
     L.timer = setInterval(() => {
-      const v = $("coVideo");
-      const ahora = Date.now();
-      if (L.estado === "previa" || L.estado === "descanso") {
+      const ahora = Date.now(), p = pasoActual();
+      if (L.estado === "previa" || L.estado === "descanso" || L.estado === "lado") {
         const s = Math.max(0, Math.ceil((L.fin - ahora) / 1000));
         if (s !== L.seg) { L.seg = s; if (s >= 1 && s <= 3) avisar("por-empezar"); const n = $("coNum"); if (n) n.textContent = s; }
         if (ahora >= L.fin) empezarSerie();
+        if (L.camara && modelo) analizarPose(true);
         return;
       }
-      if (L.estado !== "contando" || !v || v.readyState < 2) return;
-      g.drawImage(v, 0, 0, AW, AH);
-      const p = perfil(g.getImageData(0, 0, AW, AH).data, AW, AH, 4);
-      if (L.prev) {
-        const dy = desplazamiento(L.prev, p, MAXS);
-        if (L.cont.push(dy, (ahora - L.t0) / 1000)) alContar();
-        const bar = $("coBar");
-        if (bar) bar.style.transform = `translateY(${Math.max(-46, Math.min(46, L.cont.posicion * 4)).toFixed(1)}px)`;
+      if (L.estado !== "contando" || !p) return;
+      if (p.seg) {                                               // ejercicio por tiempo
+        const s = Math.max(0, Math.ceil((L.fin - ahora) / 1000));
+        if (s !== L.seg) { L.seg = s; if (s >= 1 && s <= 3) avisar("por-acabar"); const n = $("coNum"); if (n) n.textContent = s; }
+        if (L.camara && modelo && p.pose) analizarPose(false);
+        if (ahora >= L.fin) finSerie();
+        return;
       }
-      L.prev = p;
+      if (!L.camara) return;
+      const v = $("coVideo");
+      if (!v || v.readyState < 2) return;
+      if (modelo && p.pose) { analizarPose(false); return; }
+      g.drawImage(v, 0, 0, AW, AH);                               // conteo por movimiento
+      const pf = perfil(g.getImageData(0, 0, AW, AH).data, AW, AH, 4);
+      if (L.prev && L.cont.push(desplazamiento(L.prev, pf, MAXS), (ahora - L.t0) / 1000)) alContar();
+      L.prev = pf;
     }, 1000 / FPS);
   }
+  let ultimoTs = 0;
+  function analizarPose(soloDibujo) {
+    const v = $("coVideo"), p = pasoActual();
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    let res;
+    try { const ts = Math.max(ultimoTs + 1, Math.round(performance.now())); ultimoTs = ts; res = modelo.detectForVideo(v, ts); }
+    catch (e) { if (++L.fallos > 10) { modelo = null; L.pose = "error"; L.motivo = String(e && e.message || e); empezarSerie(); } return; }
+    L.fallos = 0;
+    const lm = res && res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
+    L.lm = lm; dibujar(lm);
+    if (soloDibujo || !p || !p.pose) return;
+    const x = lm ? medidas(lm, v.videoWidth / v.videoHeight) : null, val = x ? x[p.pose.m] : null;
+    if (val == null) {
+      if (!L.sinVer) L.sinVer = Date.now();
+      else if (Date.now() - L.sinVer > 1500) mensaje(lm ? "No veo bien la articulación que trabaja. " + p.pose.vista : "No te veo en el cuadro. " + p.pose.vista);
+      return;
+    }
+    L.sinVer = 0;
+    if (L.base.tronco == null && x.tronco != null) L.base.tronco = x.tronco;
+    const claves = p.pose.claves || [];
+    const falla = claves.find((c) => c.si(x, L.base));
+    if (falla) mensaje(falla.txt, true);
+    else if (Date.now() - L.tAviso > 2500) mensaje(p.seg ? "Bien. Sigue respirando." : consejoPose(L.cont, p));
+    if (p.pose.estatico) return;
+    const bar = $("coBar"); if (bar) bar.style.transform = `translateY(${(46 - 92 * L.cont.avance).toFixed(1)}px)`;
+    if (L.cont.push(val, (Date.now() - L.t0) / 1000)) {
+      if (p.pose.tempoMin && L.cont.ultimoTempo != null && L.cont.ultimoTempo < p.pose.tempoMin) mensaje(p.pose.txtTempo, true);
+      alContar();
+    }
+  }
+  function consejoPose(c, p) {
+    if (!c) return "";
+    const obj = p.reps, quedan = obj - c.reps;
+    if (c.reps === 0) return "Te veo. Empieza cuando quieras.";
+    if (c.ultimoTempo !== null && c.ultimoTempo < 1.1) return "Más lento: controla el movimiento.";
+    if (quedan === 2) return "Quedan 2.";
+    if (quedan === 1) return "Queda 1.";
+    return "Buen ritmo. Sigue.";
+  }
   function alContar() {
-    const c = L.cont;
+    const c = L.cont, p = pasoActual();
     avisar("rep"); decir(c.reps);
     const n = $("coNum"); if (n) { n.textContent = c.reps; n.classList.remove("pop"); void n.offsetWidth; n.classList.add("pop"); }
-    const m = $("coMsg"); if (m) m.textContent = consejo(c, S.reps);
+    if (!(modelo && p.pose) && Date.now() - L.tAviso > 2500) mensaje(consejo(c, p.reps));
     const t = $("coTempo"); if (t) t.textContent = c.ultimoTempo ? c.ultimoTempo.toFixed(1) + " s por repetición" : "";
-    if (c.reps >= S.reps) finSerie();
+    if (c.reps >= (p.repsMax || p.reps)) finSerie();
   }
-  function comenzar() {
+
+  /* ---------------- Flujo de la sesión ---------------- */
+  async function comenzar(plan, conCamara) {
     if (root.RutinaUI) root.RutinaUI.desbloquear();
-    L.serie = 1; L.totales = [];
+    L.plan = plan; L.i = 0; L.serie = 1; L.lado = 1; L.hechas = plan.pasos.map(() => []); L.error = "";
+    L.camara = !!conCamara;
+    if (conCamara) {
+      const ok = await abrirCamara();
+      if (!ok) { L.camara = false; L.estado = "config"; pintar(); return; }
+      cargarModelo();
+    }
+    S.ultima = plan.id; guardar();
     L.estado = "previa"; L.fin = Date.now() + 5000; L.seg = -1;
     pintar(); bucle();
+    try { if (root.navigator.wakeLock) root.navigator.wakeLock.request("screen").then((w) => { L.wake = w; }).catch(() => {}); } catch (e) { /* noop */ }
   }
   function empezarSerie() {
-    L.cont = crearContador({ minAmp: SENS[S.sens] });
-    L.prev = null; L.t0 = Date.now(); L.estado = "contando";
-    avisar("trabajo"); decir("Empieza");
+    const p = pasoActual();
+    L.cont = modelo && L.camara && p.pose && !p.pose.estatico ? crearContadorAngulo(p.pose) : crearContador({ minAmp: SENS[S.sens] });
+    L.prev = null; L.t0 = Date.now(); L.base = {}; L.sinVer = 0; L.aviso = ""; L.tAviso = 0;
+    L.estado = "contando";
+    if (p.seg) { L.fin = Date.now() + p.seg * 1000; L.seg = -1; }
+    avisar("trabajo"); decir(L.lado === 2 ? "Otro lado" : "Empieza");
     pintar();
   }
   function finSerie() {
-    L.totales.push(L.cont.reps);
-    if (L.serie >= S.series) { L.estado = "fin"; avisar("fin"); decir("Sesión completa"); cerrarCamara(); pintar(); return; }
-    L.serie++;
-    if (S.descanso > 0) { L.estado = "descanso"; L.fin = Date.now() + S.descanso * 1000; L.seg = -1; avisar("descanso"); decir("Descanso"); pintar(); }
+    const p = pasoActual();
+    const hechas = p.seg ? p.seg : L.camara ? L.cont.reps : p.reps;
+    if (p.porLado && L.lado === 1) {
+      L.hechas[L.i].push(hechas); L.lado = 2;
+      L.estado = "lado"; L.fin = Date.now() + 5000; L.seg = -1; avisar("descanso"); decir("Cambia de lado"); pintar(); return;
+    }
+    if (p.porLado) L.hechas[L.i][L.hechas[L.i].length - 1] += " + " + hechas; else L.hechas[L.i].push(hechas);
+    L.lado = 1;
+    const ultimoPaso = L.i >= L.plan.pasos.length - 1;
+    if (L.serie >= p.series && ultimoPaso) return terminar(true);
+    if (L.serie >= p.series) { L.i++; L.serie = 1; } else L.serie++;
+    if (p.descanso > 0) { L.estado = "descanso"; L.fin = Date.now() + p.descanso * 1000; L.seg = -1; avisar("descanso"); decir("Descanso"); pintar(); }
     else empezarSerie();
   }
+  function saltarEjercicio() {
+    if (L.i >= L.plan.pasos.length - 1) return terminar(true);
+    L.i++; L.serie = 1; L.lado = 1; L.estado = "previa"; L.fin = Date.now() + 5000; L.seg = -1; pintar();
+  }
+  function terminar(completa) {
+    parar(); cerrarCamara();
+    try { if (L.wake) { L.wake.release(); L.wake = null; } } catch (e) { /* noop */ }
+    if (completa) { L.estado = "fin"; avisar("fin"); decir("Sesión completa"); } else { L.estado = "config"; L.plan = null; }
+    pintar();
+  }
 
-  /* ---------------- Vista ---------------- */
-  function campo(k, et, paso, min, max, unidad) {
+  /* ---------------- Vistas ---------------- */
+  function campo(k, et, pasoN, min, max, unidad) {
     return `<div class="rt-step"><span class="rt-lab">${et}</span>
-      <div class="rt-stepper"><button type="button" data-co="paso" data-k="${k}" data-d="${-paso}" data-min="${min}" data-max="${max}" aria-label="Menos ${et.toLowerCase()}">−</button>
+      <div class="rt-stepper"><button type="button" data-co="paso" data-k="${k}" data-d="${-pasoN}" data-min="${min}" data-max="${max}" aria-label="Menos ${et.toLowerCase()}">−</button>
       <input type="number" inputmode="numeric" data-co-campo="${k}" data-min="${min}" data-max="${max}" value="${S[k]}" aria-label="${et}">
-      <button type="button" data-co="paso" data-k="${k}" data-d="${paso}" data-min="${min}" data-max="${max}" aria-label="Más ${et.toLowerCase()}">+</button></div>
+      <button type="button" data-co="paso" data-k="${k}" data-d="${pasoN}" data-min="${min}" data-max="${max}" aria-label="Más ${et.toLowerCase()}">+</button></div>
       <span class="rt-unit">${unidad}</span></div>`;
   }
-  function cuerpo() {
-    const ej = EJ[S.ej] || EJ[0];
-    if (L.estado === "fin") {
-      return `<div class="co-fin"><span class="rt-fase">Sesión completa</span>
-        <span class="co-total">${L.totales.reduce((a, b) => a + b, 0)}</span>
-        <span class="rt-dim">repeticiones de ${esc(ej[0].toLowerCase())} · series: ${L.totales.join(" + ")}</span>
-        <div class="co-ctl"><button type="button" class="rt-start" data-co="camara">Otra sesión</button></div></div>`;
-    }
-    if (L.estado === "config") {
-      return `${L.error ? `<p class="co-error" role="alert">${esc(L.error)}</p>` : ""}
-        <label class="co-sel"><span class="rt-lab">Ejercicio</span>
-          <select data-co-campo="ej">${EJ.map((e, i) => `<option value="${i}" ${i === S.ej ? "selected" : ""}>${e[0]}</option>`).join("")}</select></label>
-        <p class="rt-dim" id="coTip">${esc(ej[1])}</p>
-        <div class="rt-steps">
-          ${campo("reps", "Repeticiones", 1, 1, 100, "por serie")}
-          ${campo("series", "Series", 1, 1, 20, "veces")}
-          ${campo("descanso", "Descanso", 5, 0, 600, "segundos")}
-        </div>
-        <div class="rt-go"><span class="rt-total">La cámara se usa solo en este dispositivo; el video no se envía ni se guarda.</span>
-          <button type="button" class="rt-start" data-co="camara">Activar cámara</button></div>
-        <details class="rt-opts"><summary>Opciones</summary>
-          <label><input type="checkbox" data-co-campo="voz" ${S.voz ? "checked" : ""}> Contar en voz alta</label>
-          <label class="co-range"><span>Sensibilidad</span><input type="range" min="0" max="4" step="1" value="${S.sens}" data-co-campo="sens" data-noswipe></label>
-          <p class="rt-dim">Más sensibilidad cuenta movimientos más cortos; menos sensibilidad evita contar movimientos pequeños.</p>
-          <p class="rt-dim">Los sonidos y la vibración se ajustan en <a href="#/rutina">Rutina</a>.</p>
-        </details>`;
-    }
-    const c = L.cont, contando = L.estado === "contando";
-    const num = contando ? c.reps : Math.max(0, Math.ceil((L.fin - Date.now()) / 1000));
-    const fase = L.estado === "lista" ? "Colócate en el cuadro" : L.estado === "previa" ? "Prepárate" : L.estado === "descanso" ? "Descanso" : ej[0];
-    return `<div class="co-stage co-${L.estado}" data-noswipe>
-        <video id="coVideo" class="${S.cara === "user" ? "espejo" : ""}" playsinline muted autoplay></video>
-        <div class="co-hud">
-          <span class="co-fase">${esc(fase)}</span>
-          ${L.estado === "lista" ? "" : `<span class="co-num" id="coNum">${num}</span>`}
-          ${contando ? `<span class="co-meta">de ${S.reps} · serie ${L.serie} de ${S.series}</span>` : L.estado === "descanso" ? `<span class="co-meta">sigue la serie ${L.serie} de ${S.series}</span>` : ""}
-        </div>
-        ${contando ? `<div class="co-meter" aria-hidden="true"><i id="coBar"></i></div>` : ""}
+  const flecha = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  function filaRutina(r) {
+    return `<a class="co-rut ${S.ultima === r.id ? "ultima" : ""}" href="#/coach/${r.id}">
+      <span class="co-rut-t"><b>${esc(r.nombre)}</b><small>${esc(r.origen)} · ${r.pasos.length} ${r.pasos.length === 1 ? "ejercicio" : "ejercicios"} · unos ${minutos(r)} min${S.ultima === r.id ? " · la última que hiciste" : ""}</small></span>${flecha}</a>`;
+  }
+  function botonesInicio(id) {
+    return `${L.error ? `<p class="co-error" role="alert">${esc(L.error)}</p>` : ""}
+      <div class="co-start">
+        <button type="button" class="rt-start" data-co="empezar" data-id="${id}" data-cam="1">Empezar con cámara</button>
+        <button type="button" class="co-b co-wide" data-co="empezar" data-id="${id}" data-cam="0">Empezar sin cámara</button>
       </div>
-      <p class="co-msg" id="coMsg" aria-live="polite">${L.estado === "lista" ? esc(ej[1]) : contando ? consejo(c, S.reps) : L.estado === "previa" ? "La cuenta empieza al terminar la cuenta atrás. Mantén el teléfono fijo." : "Respira. La siguiente serie empieza sola."}</p>
-      <p class="rt-dim" id="coTempo"></p>
-      <div class="co-ctl">
-        ${L.estado === "lista" ? `<button type="button" class="rt-start" data-co="comenzar">Empezar</button>` : ""}
-        ${contando ? `<button type="button" class="co-b" data-co="menos" aria-label="Restar una repetición">−1</button>
-          <button type="button" class="co-b" data-co="mas" aria-label="Sumar una repetición">+1</button>
-          <button type="button" class="co-b" data-co="fin-serie">Terminar serie</button>` : ""}
-        ${L.estado === "descanso" ? `<button type="button" class="co-b" data-co="saltar">Saltar descanso</button>` : ""}
-        <button type="button" class="co-b" data-co="girar">Cambiar cámara</button>
-        <button type="button" class="co-b" data-co="salir">Salir</button>
+      <p class="rt-dim">Con cámara, el Coach cuenta las repeticiones y marca los descansos. Sin cámara, tú marcas cada serie y la aplicación cronometra el descanso.</p>`;
+  }
+  function vistaInicio() {
+    const rs = rutinas(), grupos = rs.filter((r) => r.id.indexOf("-") > 0), completas = rs.filter((r) => r.id.indexOf("-") < 0);
+    return `<h2 class="section-title">Ejercicio</h2>
+      <p class="section-sub">Elige una rutina y empieza. Sin formularios ni calendario.</p>
+      <h3 class="co-h">Rutinas recomendadas</h3>
+      <div class="co-ruts">${grupos.map(filaRutina).join("")}</div>
+      <h3 class="co-h">Sesiones completas</h3>
+      <div class="co-ruts">${completas.map(filaRutina).join("")}
+        <a class="co-rut" href="#/kine/cardio"><span class="co-rut-t"><b>Cardio por intervalos</b><small>Guía 01 · 4 bloques tipo Tabata · temporizador de Mi librillo</small></span>${flecha}</a></div>
+      <h3 class="co-h">Otras formas de empezar</h3>
+      <div class="co-ruts">
+        <a class="co-rut" href="#/coach/libre"><span class="co-rut-t"><b>Un solo ejercicio</b><small>Elige el ejercicio, las repeticiones y las series</small></span>${flecha}</a>
+        <a class="co-rut" href="#/rutina"><span class="co-rut-t"><b>Cronómetro de trabajo y descanso</b><small>Tabata, intervalos o series con avisos sonoros</small></span>${flecha}</a>
       </div>`;
   }
-  function render() {
+  function vistaRutina(r) {
+    return `<h2 class="section-title">${esc(r.nombre)}</h2>
+      <p class="section-sub">${esc(r.origen)} · unos ${minutos(r)} min</p>
+      ${botonesInicio(r.id)}
+      <ol class="co-pasos">${r.pasos.map((p) => `<li><b>${esc(p.nombre)}</b><span class="co-dosis">${esc(p.dosis)}</span>
+        <small>Descanso de referencia: ${esc(p.rango)}${p.alt ? ` · O bien: ${esc(p.alt)}` : ""}</small>
+        <small>${p.seg ? "Por tiempo" : p.pose ? "Con cámara: conteo por postura" : "Con cámara: conteo por movimiento"}</small></li>`).join("")}</ol>
+      <p class="rt-dim">Si aparece dolor, mantén una intensidad leve (hasta 3/10) que no aumente con las repeticiones. Si sube, ajusta o detén ese ejercicio.</p>
+      <p class="rt-dim"><a href="#/kine/${r.id.split("-")[0]}">Ver la descripción completa en Mi librillo</a></p>`;
+  }
+  function vistaLibre() {
+    return `<h2 class="section-title">Un solo ejercicio</h2>
+      <label class="co-sel"><span class="rt-lab">Ejercicio</span>
+        <select data-co-campo="ej">${LIBRES.map((e, i) => `<option value="${i}" ${i === S.ej ? "selected" : ""}>${e}</option>`).join("")}</select></label>
+      <div class="rt-steps">
+        ${campo("reps", "Repeticiones", 1, 1, 100, "por serie")}
+        ${campo("series", "Series", 1, 1, 20, "veces")}
+        ${campo("descanso", "Descanso", 5, 0, 600, "segundos")}
+      </div>
+      ${botonesInicio("libre")}`;
+  }
+  function vistaSesion() {
+    const p = pasoActual(), plan = L.plan;
+    if (L.estado === "fin") {
+      return `<div class="co-fin"><span class="rt-fase">Sesión completa</span>
+        <ul class="co-res">${plan.pasos.map((x, i) => `<li><b>${esc(x.nombre)}</b><span>${L.hechas[i].length ? L.hechas[i].join(" · ") + (x.seg ? " s" : " rep.") : "sin registrar"}</span></li>`).join("")}</ul>
+        <div class="co-ctl"><a class="rt-start co-link" href="#/coach">Elegir otra rutina</a></div></div>`;
+    }
+    const contando = L.estado === "contando";
+    const num = contando && !p.seg ? (L.camara ? L.cont.reps : p.reps) : Math.max(0, Math.ceil((L.fin - Date.now()) / 1000));
+    const fase = L.estado === "previa" ? "Prepárate" : L.estado === "descanso" ? "Descanso" : L.estado === "lado" ? "Cambia de lado" : p.nombre;
+    const meta = contando
+      ? `${p.seg ? "segundos" : L.camara ? "de " + (p.repsMax ? p.reps + "-" + p.repsMax : p.reps) : "repeticiones"} · serie ${L.serie} de ${p.series}${p.porLado ? " · lado " + L.lado + " de 2" : ""}`
+      : `Sigue: ${p.nombre} · serie ${L.serie} de ${p.series}`;
+    const msg = contando ? (p.seg ? p.clave : L.camara ? (p.pose ? p.pose.vista : "Mantén el teléfono fijo.") : p.clave ? "Clave: " + p.clave : "") : L.estado === "descanso" ? "Respira. La siguiente serie empieza sola." : L.estado === "lado" ? "Mismo número de repeticiones con el otro lado." : (p.pose && L.camara ? p.pose.vista : p.d);
+    return `<div class="co-top"><span>${esc(plan.nombre)}</span><span>Ejercicio ${L.i + 1} de ${plan.pasos.length}</span></div>
+      <div class="co-stage co-${L.estado} ${L.camara ? "" : "co-nocam"}" data-noswipe>
+        ${L.camara ? `<video id="coVideo" class="${S.cara === "user" ? "espejo" : ""}" playsinline muted autoplay></video><canvas id="coCanvas" class="${S.cara === "user" ? "espejo" : ""}"></canvas>` : ""}
+        <div class="co-hud">
+          <span class="co-fase">${esc(fase)}</span>
+          <span class="co-num" id="coNum">${num}</span>
+          <span class="co-meta">${esc(meta)}</span>
+        </div>
+        ${contando && L.camara && !p.seg ? `<div class="co-meter" aria-hidden="true"><i id="coBar"></i></div>` : ""}
+      </div>
+      <p class="co-msg" id="coMsg" aria-live="polite">${esc(msg)}</p>
+      <p class="rt-dim"><span id="coPose"></span> <span id="coTempo"></span></p>
+      <div class="co-ctl">
+        ${contando && !L.camara && !p.seg ? `<button type="button" class="rt-start" data-co="fin-serie">Serie hecha</button>` : ""}
+        ${contando && L.camara && !p.seg ? `<button type="button" class="co-b" data-co="menos" aria-label="Restar una repetición">−1</button>
+          <button type="button" class="co-b" data-co="mas" aria-label="Sumar una repetición">+1</button>
+          <button type="button" class="co-b" data-co="fin-serie">Terminar serie</button>` : ""}
+        ${L.estado === "descanso" || L.estado === "previa" || L.estado === "lado" ? `<button type="button" class="co-b" data-co="saltar">Empezar ya</button>` : ""}
+        ${plan.pasos.length > 1 ? `<button type="button" class="co-b" data-co="saltar-ej">Saltar ejercicio</button>` : ""}
+        ${L.camara ? `<button type="button" class="co-b" data-co="girar">Cambiar cámara</button>` : ""}
+        <button type="button" class="co-b" data-co="salir">Terminar</button>
+      </div>
+      <details class="rt-opts"><summary>Cómo se hace</summary>
+        <p>${esc(p.d || "")}</p>${p.clave ? `<p class="rt-dim">Clave: ${esc(p.clave)}</p>` : ""}${p.alt ? `<p class="rt-dim">O bien: ${esc(p.alt)}</p>` : ""}
+        <label><input type="checkbox" data-co-campo="voz" ${S.voz ? "checked" : ""}> Contar en voz alta</label>
+        <label class="co-range"><span>Sensibilidad (conteo por movimiento)</span><input type="range" min="0" max="4" step="1" value="${S.sens}" data-co-campo="sens" data-noswipe></label>
+      </details>`;
+  }
+  function cuerpo() {
+    if (L.plan && L.estado !== "config") return vistaSesion();
+    if (L.vista === "libre") return vistaLibre();
+    const r = rutina(L.vista);
+    return r ? vistaRutina(r) : vistaInicio();
+  }
+  function render(parts) {
+    L.vista = (parts && parts[0]) || "";
+    const enSesion = L.plan && L.estado !== "config";
     return `<div class="rt co">
-      <div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span>Coach</div>
-      <h2 class="section-title">Coach <span class="co-demo">DEMO</span></h2>
-      <p class="section-sub">Cuenta tus repeticiones con la cámara y marca los descansos entre series.</p>
+      <div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span>${L.vista && !enSesion ? `<a href="#/coach">Ejercicio</a>` : "Ejercicio"}</div>
       <div id="coBody">${cuerpo()}</div>
-      <p class="rt-dim co-limit">Versión de demostración: el algoritmo detecta movimiento vertical. No reconoce la postura ni corrige la técnica, y puede fallar con poca luz, con el teléfono en movimiento o con otras personas en el cuadro. Usa −1 y +1 para corregir la cuenta.</p>
+      <p class="rt-dim co-limit"><span class="co-demo">DEMO</span> El conteo con cámara es una demostración. La detección de postura estima ángulos en la imagen y puede fallar con poca luz, ropa holgada, parte del cuerpo fuera del cuadro u otras personas. No sustituye la revisión de la técnica con tu kinesiólogo. El video no sale del dispositivo.</p>
     </div>`;
   }
   function pintar() {
     const b = $("coBody");
     if (!b) return;
     b.innerHTML = cuerpo();
-    conectarVideo();
+    conectarVideo(); estadoPose();
   }
 
   function onClick(ev) {
@@ -291,21 +609,21 @@
         S[d.k] = Math.max(+d.min, Math.min(+d.max, (+S[d.k] || 0) + +d.d)); guardar();
         const i = b.parentNode.querySelector("input"); if (i) i.value = S[d.k]; break;
       }
-      case "camara": if (root.RutinaUI) root.RutinaUI.desbloquear(); abrirCamara(); break;
-      case "comenzar": comenzar(); break;
+      case "empezar": { const plan = d.id === "libre" ? planLibre() : rutina(d.id); if (plan) comenzar(plan, d.cam === "1"); break; }
       case "mas": L.cont.ajustar(1); alContar(); break;
-      case "menos": L.cont.ajustar(-1); pintar(); break;
+      case "menos": L.cont.ajustar(-1); { const n = $("coNum"); if (n) n.textContent = L.cont.reps; } break;
       case "fin-serie": finSerie(); break;
       case "saltar": empezarSerie(); break;
-      case "girar": S.cara = S.cara === "user" ? "environment" : "user"; guardar(); { const e = L.estado; abrirCamara().then(() => { if (L.stream && e !== "config") { L.estado = e; pintar(); } }); } break;
-      case "salir": unmount(); L.estado = "config"; pintar(); break;
+      case "saltar-ej": saltarEjercicio(); break;
+      case "girar": S.cara = S.cara === "user" ? "environment" : "user"; guardar(); abrirCamara().then((ok) => { if (!ok) L.camara = false; pintar(); }); break;
+      case "salir": if (!root.confirm || root.confirm("¿Terminar la sesión?")) terminar(false); break;
     }
   }
   function onChange(ev) {
     const t = ev.target, d = t.dataset || {};
     if (!d.coCampo || !t.closest(".co")) return;
     if (d.coCampo === "voz") S.voz = t.checked;
-    else if (d.coCampo === "ej") { S.ej = +t.value; const tip = $("coTip"); if (tip) tip.textContent = EJ[S.ej][1]; }
+    else if (d.coCampo === "ej") S.ej = +t.value;
     else if (d.coCampo === "sens") S.sens = Math.max(0, Math.min(4, +t.value));
     else { const n = Math.round(+t.value); S[d.coCampo] = Math.max(+d.min, Math.min(+d.max, isFinite(n) ? n : +d.min)); t.value = S[d.coCampo]; }
     guardar();
@@ -314,12 +632,19 @@
   function mount() {
     if (typeof document === "undefined") return;
     if (!enlazado) { enlazado = true; document.addEventListener("click", onClick); document.addEventListener("change", onChange); }
-    conectarVideo();
+    conectarVideo(); estadoPose();
   }
-  /** Al salir de la vista: apaga la cámara y detiene el análisis. */
-  function unmount() { cerrarCamara(); if (L.estado !== "fin") L.estado = "config"; L.error = ""; }
+  /** Al salir de la vista: apaga la cámara y detiene la sesión en curso. */
+  function unmount() {
+    parar(); cerrarCamara();
+    try { if (L.wake) { L.wake.release(); L.wake = null; } } catch (e) { /* noop */ }
+    L.plan = null; L.estado = "config"; L.error = "";
+  }
+  /** true durante una sesión (la navegación por gestos se desactiva). */
+  const activo = () => !!(L.plan && L.estado !== "config" && L.estado !== "fin");
 
-  const api = { render, mount, unmount, perfil, desplazamiento, crearContador, consejo, AW, AH };
+  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, rutinas, rutina, paso, POSE, P, AW, AH,
+    _modelo: () => cargarModelo(), _L: L };
   root.CoachUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
