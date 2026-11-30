@@ -448,8 +448,7 @@
       <div class="kn-actions kn-noprint">
         <a class="btn" href="#/kine/registro">${ic("list")}Mi registro de sesiones</a>
         <a class="btn" href="#/kine/imprimir">${ic("print")}Imprimir o guardar en PDF</a>
-      </div>
-      <p class="disclaimer-inline">Animaciones de referencia de <b>Gym Visual</b> vía <a href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener">hasaneyldrm/exercises-dataset</a>; no provienen del cuaderno y solo se muestran donde hay un ejercicio equivalente. Contenido transcrito del cuaderno entregado por tu kinesiólogo. La app añade el temporizador, los contadores y el registro; no modifica dosis ni ejercicios. Ante dudas, consulta a tu kinesiólogo. Los datos se guardan solo en este navegador.</p>`;
+      </div>`;
   }
 
   /* ---------------- Vista: cardio ---------------- */
@@ -644,7 +643,7 @@
       </div>
       ${grupos}
       ${P.cierre ? `<div class="prose kn-prose"><p>${esc(P.cierre)}</p></div>` : ""}
-      <p class="disclaimer-inline">${esc(PESAS.dolor)}</p>
+      <p class="kn-note">${esc(PESAS.dolor)}</p>
       ${formRegistro(ses, resumenPesas(ses))}`;
   }
 
