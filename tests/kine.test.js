@@ -66,4 +66,16 @@ const filas = Kine.render(["imprimir", "registro"]).split("<tbody>")[1].split("<
 assert.ok(filas >= 9);
 sup.concat(inf).forEach((e) => assert.ok(imp.includes(e.nombre)));
 
+/* Imágenes: cada asociación apunta a un GIF conocido y a un ejercicio que existe en la guía */
+const nombres = new Set();
+Kine.CARDIO.bloques.forEach((b) => ["A", "B"].forEach((s) => ["p", "a"].forEach((k) => nombres.add(b[s][k][0]))));
+sup.concat(inf).forEach((e) => { nombres.add(e.nombre); if (e.alt) nombres.add(e.alt.nombre); });
+Object.keys(Kine.IMG).forEach((n) => {
+  assert.ok(nombres.has(n), "imagen para un ejercicio que no está en la guía: " + n);
+  assert.ok(/^\d{4}-\w+\.gif$/.test(Kine.GIF[Kine.IMG[n][0]] || ""), "GIF desconocido para " + n);
+});
+assert.ok(!Kine.IMG["Toques de talón"], "sin imagen equivalente no se asocia ninguna");
+assert.ok(cardio.includes('id="knRing"') && cardio.includes("kn-media"));
+assert.ok(!imp.includes("<img"), "la versión imprimible no carga imágenes");
+
 console.log("kine ok ·", sup.length + inf.length, "ejercicios de pesas ·", trabajo.length, "intervalos");

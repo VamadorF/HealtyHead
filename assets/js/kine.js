@@ -12,6 +12,63 @@
   const TABATA = { trabajo: 20, pausa: 10, intervalos: 8 };
   const PREVIA = 5; // cuenta previa de la app (no forma parte de la guía)
 
+  /* Animaciones de referencia: mismas fuentes que la biblioteca de ejercicios
+     (Gym Visual vía hasaneyldrm/exercises-dataset). Cada asociación se revisó
+     contra la descripción de la guía; donde no hay imagen equivalente no se muestra ninguna.
+     El segundo elemento marca una referencia aproximada y explica la diferencia. */
+  const CDN = "https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@main/videos/";
+  const GIF = { "0276": "0276-iny3m5y.gif", "3119": "3119-75Bgtjy.gif", "0549": "0549-UHJlbu3.gif", "3561": "3561-GibBPPg.gif", "0662": "0662-I4hDWkc.gif", "3785": "3785-F7vjXqT.gif", "0630": "0630-RJgzwny.gif", "1022": "1022-tc5dYrf.gif", "3144": "3144-Nu7jqFE.gif", "2271": "2271-hoXt6wv.gif", "0979": "0979-9pa4H5m.gif", "3211": "3211-ZOuKWir.gif", "0426": "0426-A6wtbuL.gif", "0292": "0292-C0MA9bC.gif", "0294": "0294-NbVPDMW.gif", "0334": "0334-DsgkuIt.gif", "2135": "2135-VBAWRPG.gif", "0705": "0705-RKjH6Lt.gif", "1760": "1760-yn8yg1r.gif", "0336": "0336-RRWFUcw.gif", "1459": "1459-rR0LJzx.gif", "3013": "3013-u0cNiij.gif" };
+  const IMG = {
+    "Bicho muerto dinámico": ["0276"], "Bicho muerto": ["0276"], "Sentadilla libre": ["3119"],
+    "Swing con kettlebell": ["0549"], "Puente de glúteos con marcha": ["3561"],
+    "Flexiones de brazos": ["0662"], "Flexiones inclinadas": ["3785"], "Escaladores / mountain climbers": ["0630"],
+    "Remo con banda": ["1022", "La imagen lleva los codos a la altura de los hombros; sigue la descripción de tu guía."],
+    "Remo sentado con banda": ["3144", "La imagen usa un asiento con respaldo; la guía indica el mismo anclaje firme, sentado."],
+    "Boxeo al aire, sin pesas": ["2271", "La imagen muestra un gancho; la guía indica golpes al frente con pequeños pasos."],
+    "Press Pallof con banda": ["0979"], "Flexiones con rodillas apoyadas": ["3211"],
+    "Press de hombros con mancuernas": ["0426"], "Serrucho (pull dorsal)": ["0292"],
+    "Curl de bíceps con mancuernas": ["0294"], "Elevaciones laterales": ["0334"],
+    "Plancha frontal": ["2135", "La imagen incluye un disco sobre la espalda; la guía indica la plancha sin carga."],
+    "Plancha lateral dinámica": ["0705"], "Sentadilla goblet": ["1760"], "Estocadas con mancuernas": ["0336"],
+    "Peso muerto con mancuernas": ["1459"], "Puente de glúteos en el suelo": ["3013"],
+  };
+
+  /* Iconos de línea (24x24, trazo) */
+  const ICON = {
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+    skip: '<path d="M6 5.5v13l9-6.5zM18 5.5v13"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
+    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4"/><path d="M4.5 4.5v4h4"/>',
+    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M9.5 3.5h5"/>',
+    check: '<path class="kn-draw" d="M5 12.5l4.5 4.5L19 7.5"/>',
+    plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+    trash: '<path d="M5 7.5h14M10 7.5V5h4v2.5M7 7.5l.8 11h8.4l.8-11M10.5 11v5M13.5 11v5"/>',
+    print: '<path d="M7.5 9V4.5h9V9M7.5 17H5.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><rect x="7.5" y="14" width="9" height="5.5"/>',
+    download: '<path d="M12 4.5v10.5M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14"/>',
+    book: '<path d="M5 5.5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z"/><path d="M5 20.5v-15M9 8h6"/>',
+    pulse: '<path d="M12 20.5S4 14.2 4 8.9C4 6.2 6 4.2 8.5 4.2c1.6 0 2.9.9 3.5 2.1.6-1.2 1.9-2.1 3.5-2.1C18 4.2 20 6.2 20 8.9c0 1.2-.4 2.3-1 3.4"/><path d="M3 13h4l1.8-3 2.4 6 1.8-4 1.5 2H21"/>',
+    weights: '<path d="M6.5 8.5v7M4 10v4M17.5 8.5v7M20 10v4M6.5 12h11"/>',
+    legs: '<path d="M9 3.5v6l-1.5 5.5.5 5.5h-3M14.5 3.5l.5 6 1.5 5-1 6h3"/>',
+    list: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4h5v2.5h-5zM9 12h6M9 16h4"/>',
+    zoom: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M11 8.5v5M8.5 11h5"/>',
+    body: '<circle cx="12" cy="5" r="2"/><path d="M12 7.5v6.5M7 10l5-1.5 5 1.5M12 14l-3 6M12 14l3 6"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  };
+  function ic(n, size) {
+    return `<svg class="kn-ic kn-ic-${n}" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+  }
+  function gifUrl(nombre) { const m = IMG[nombre]; return m ? CDN + GIF[m[0]] : ""; }
+  /** Miniatura animada del ejercicio; si no hay imagen equivalente, un icono neutro. */
+  function media(nombre, cls) {
+    const m = IMG[nombre];
+    if (!m) return `<span class="kn-media none ${cls || ""}" title="Sin imagen de referencia equivalente">${ic("body", 26)}</span>`;
+    return `<button type="button" class="kn-media ${cls || ""}" data-kn="zoom" data-n="${esc(nombre)}" aria-label="Ampliar animación: ${esc(nombre)}">
+      <img src="${CDN + GIF[m[0]]}" alt="" loading="lazy" decoding="async" width="180" height="180" onerror="this.parentNode.classList.add('err')">
+      <i>${ic("body", 26)}</i><u>${ic("zoom", 13)}</u></button>`;
+  }
+  function notaImg(nombre) { const m = IMG[nombre]; return m && m[1] ? `<p class="kn-dim kn-aprox">Imagen aproximada. ${esc(m[1])}</p>` : ""; }
+
   const CARDIO = {
     prep: [
       { id: "mov", t: "1. Movilidad inicial · 5-7 minutos", timers: [300, 420], timerLabel: "Movilidad inicial",
@@ -317,6 +374,8 @@
       else {
         const s = Math.ceil(r);
         if (s !== run.ultimoSeg) { run.ultimoSeg = s; if (s <= 3) pitido(620, 120); setText("knTime", mmss(s)); }
+        const ring = $("knRing"), f = faseActual();
+        if (ring && f) ring.setAttribute("stroke-dashoffset", (RING * (1 - Math.max(0, r / f.dur))).toFixed(1));
       }
     }
     if (aux.activo) {
@@ -338,8 +397,8 @@
   let partes = [];
   let aviso = "";
   function subnav(act) {
-    const it = [["", "Librillo"], ["cardio", "Cardio"], ["superior", "Pesas · superior"], ["inferior", "Pesas · inferior"], ["registro", "Registro"], ["imprimir", "Imprimir / PDF"]];
-    return `<nav class="kn-subnav kn-noprint">${it.map(([k, t]) => `<a href="#/kine${k ? "/" + k : ""}" class="${k === act ? "active" : ""}">${t}</a>`).join("")}</nav>`;
+    const it = [["", "Librillo", "book"], ["cardio", "Cardio", "pulse"], ["superior", "Pesas · superior", "weights"], ["inferior", "Pesas · inferior", "legs"], ["registro", "Registro", "list"], ["imprimir", "Imprimir / PDF", "print"]];
+    return `<nav class="kn-subnav kn-noprint">${it.map(([k, t, i]) => `<a href="#/kine${k ? "/" + k : ""}" class="${k === act ? "active" : ""}">${ic(i)}<span>${t}</span></a>`).join("")}</nav>`;
   }
   function cabecera(act, kicker, titulo, sub) {
     return `<div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span><a href="#/kine">Mi librillo</a>${act ? `<span class="sep">›</span>${esc(titulo)}` : ""}</div>
@@ -361,8 +420,8 @@
         <label class="kn-wide">Carga / observación<textarea id="knF-obs" rows="2" data-kn-draft="${tipo}" data-f="obs" placeholder="Kilos, variantes y ajustes">${esc(b.obs != null ? b.obs : obsAuto)}</textarea></label>
       </div>
       <div class="kn-actions">
-        <button class="btn primary" data-kn="guardar-registro" data-tipo="${tipo}">Guardar en mi registro</button>
-        <a class="btn" href="#/kine/registro">Ver registro</a>
+        <button class="btn primary" data-kn="guardar-registro" data-tipo="${tipo}">${ic("check")}Guardar en mi registro</button>
+        <a class="btn" href="#/kine/registro">${ic("list")}Ver registro</a>
       </div>
       ${aviso ? `<p class="kn-ok" role="status">${esc(aviso)}</p>` : ""}
     </section>`;
@@ -370,12 +429,12 @@
 
   /* ---------------- Vista: portada ---------------- */
   function vistaPortada() {
-    const tarjeta = (h, n, t, d) => `<a class="kn-entry" href="${h}"><span class="kn-num">${n}</span><span><b>${t}</b><small>${d}</small></span></a>`;
+    const tarjeta = (h, n, t, d, i) => `<a class="kn-entry" href="${h}"><span class="kn-tile">${ic(i, 26)}</span><span><span class="kn-num">${n}</span><b>${t}</b><small>${d}</small></span><span class="kn-go">${ic("arrow", 18)}</span></a>`;
     return `${cabecera("", "Cuaderno personal de entrenamiento", "Mi librillo de ejercicios", "Dos guías · Registro de sesiones")}
       <div class="kn-entries">
-        ${tarjeta("#/kine/cardio", "01", "Cardio por intervalos", "Cuatro bloques tipo Tabata")}
-        ${tarjeta("#/kine/superior", "02", "Trabajo con pesas · superior", "Zona media, pecho, hombros, espalda y brazos")}
-        ${tarjeta("#/kine/inferior", "02", "Trabajo con pesas · inferior", "Zona media, piernas, cadera y técnica")}
+        ${tarjeta("#/kine/cardio", "01", "Cardio por intervalos", "Cuatro bloques tipo Tabata", "pulse")}
+        ${tarjeta("#/kine/superior", "02", "Trabajo con pesas · superior", "Zona media, pecho, hombros, espalda y brazos", "weights")}
+        ${tarjeta("#/kine/inferior", "02", "Trabajo con pesas · inferior", "Zona media, piernas, cadera y técnica", "legs")}
       </div>
       <section class="kn-card">
         <h3>Tu referencia: alrededor de 8/10</h3>
@@ -387,18 +446,19 @@
       </div>
       <label class="kn-name kn-noprint">Nombre<input type="text" data-kn-nombre value="${esc(S.nombre)}" autocomplete="name"></label>
       <div class="kn-actions kn-noprint">
-        <a class="btn" href="#/kine/registro">Mi registro de sesiones</a>
-        <a class="btn" href="#/kine/imprimir">Imprimir o guardar en PDF</a>
+        <a class="btn" href="#/kine/registro">${ic("list")}Mi registro de sesiones</a>
+        <a class="btn" href="#/kine/imprimir">${ic("print")}Imprimir o guardar en PDF</a>
       </div>
-      <p class="disclaimer-inline">Contenido transcrito del cuaderno entregado por tu kinesiólogo. La app añade el temporizador, los contadores y el registro; no modifica dosis ni ejercicios. Ante dudas, consulta a tu kinesiólogo. Los datos se guardan solo en este navegador.</p>`;
+      <p class="disclaimer-inline">Animaciones de referencia de <b>Gym Visual</b> vía <a href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener">hasaneyldrm/exercises-dataset</a>; no provienen del cuaderno y solo se muestran donde hay un ejercicio equivalente. Contenido transcrito del cuaderno entregado por tu kinesiólogo. La app añade el temporizador, los contadores y el registro; no modifica dosis ni ejercicios. Ante dudas, consulta a tu kinesiólogo. Los datos se guardan solo en este navegador.</p>`;
   }
 
   /* ---------------- Vista: cardio ---------------- */
+  const RING = 339.3; // perímetro del anillo (r = 54)
   function htmlRunner() {
     const f = faseActual();
     const corriendo = run.estado === "corriendo", pausado = run.estado === "pausado";
     const b = CARDIO.bloques[run.bloque - 1];
-    let fase = "Listo", nombre = "", desc = "", meta = "", sig = "", tiempo = mmss(TABATA.trabajo), cls = "";
+    let fase = "Listo", nombre = "", desc = "", meta = "", sig = "", tiempo = mmss(TABATA.trabajo), cls = "", foto = "";
     if (run.estado === "fin") {
       fase = "Sesión completa"; tiempo = "00:00"; cls = "fin";
       desc = CARDIO.cierre;
@@ -406,20 +466,20 @@
       tiempo = mmss(Math.ceil(restoCardio())); cls = f.tipo;
       const ex = (slot, bl) => ejCardio(bl, slot);
       if (f.tipo === "previa") {
-        fase = "Prepárate"; nombre = ex("A", f.bloque)[0]; desc = ex("A", f.bloque)[1];
+        fase = "Prepárate"; nombre = ex("A", f.bloque)[0]; desc = ex("A", f.bloque)[1]; foto = nombre;
         meta = `Bloque ${f.bloque} de 4 · ${b.t}`;
       } else if (f.tipo === "trabajo") {
-        fase = "Ejercicio"; nombre = ex(f.slot, f.bloque)[0]; desc = ex(f.slot, f.bloque)[1];
+        fase = "Ejercicio"; nombre = ex(f.slot, f.bloque)[0]; desc = ex(f.slot, f.bloque)[1]; foto = nombre;
         meta = `Bloque ${f.bloque} de 4 · Intervalo ${f.intervalo} de 8 · ${f.slot}`;
       } else if (f.tipo === "pausa") {
         fase = "Pausa"; meta = `Bloque ${f.bloque} de 4 · Intervalo ${f.intervalo} de 8`;
         const n = run.seq[run.i + 1];
-        if (n && n.tipo === "trabajo") sig = `Sigue: ${n.slot} · ${ex(n.slot, n.bloque)[0]}`;
+        if (n && n.tipo === "trabajo") { sig = `Sigue: ${n.slot} · ${ex(n.slot, n.bloque)[0]}`; foto = ex(n.slot, n.bloque)[0]; }
         else if (n && n.tipo === "descanso") sig = "Sigue: descanso entre bloques";
         else sig = "Último intervalo de la sesión";
       } else {
         fase = "Descanso entre bloques"; meta = `Completado el bloque ${f.bloque} de 4`;
-        sig = `Sigue: bloque ${f.bloque + 1} · ${CARDIO.bloques[f.bloque].t}`;
+        sig = `Sigue: bloque ${f.bloque + 1} · ${CARDIO.bloques[f.bloque].t}`; foto = ejCardio(f.bloque + 1, "A")[0];
       }
       if (pausado) fase += " · en pausa";
     } else {
@@ -431,18 +491,23 @@
       ? `<div class="kn-dots" aria-hidden="true">${Array.from({ length: 8 }, (_, k) => `<i class="${k + 1 < f.intervalo || (k + 1 === f.intervalo && f.tipo === "pausa") ? "on" : k + 1 === f.intervalo ? "now" : ""}"></i>`).join("")}</div>` : "";
     let botones;
     if (corriendo || pausado) {
-      botones = `<button class="btn primary" data-kn="cardio-pausa">${pausado ? "Reanudar" : "Pausar"}</button>
-        <button class="btn" data-kn="cardio-saltar">Saltar fase</button>
-        ${f && f.tipo === "descanso" ? `<button class="btn" data-kn="cardio-mas">+30 s</button>` : ""}
-        <button class="btn" data-kn="cardio-reiniciar">Terminar</button>`;
+      botones = `<button class="btn primary" data-kn="cardio-pausa">${ic(pausado ? "play" : "pause")}${pausado ? "Reanudar" : "Pausar"}</button>
+        <button class="btn" data-kn="cardio-saltar">${ic("skip")}Saltar fase</button>
+        ${f && f.tipo === "descanso" ? `<button class="btn" data-kn="cardio-mas">${ic("plus")}30 s</button>` : ""}
+        <button class="btn" data-kn="cardio-reiniciar">${ic("stop")}Terminar</button>`;
     } else if (run.estado === "fin") {
-      botones = `<a class="btn primary" href="#/kine/cardio#knForm" data-kn="ir-form">Registrar la sesión</a><button class="btn" data-kn="cardio-reiniciar">Reiniciar</button>`;
+      botones = `<a class="btn primary" href="#/kine/cardio#knForm" data-kn="ir-form">${ic("check")}Registrar la sesión</a><button class="btn" data-kn="cardio-reiniciar">${ic("reset")}Reiniciar</button>`;
     } else {
-      botones = `<button class="btn primary" data-kn="cardio-iniciar" data-b="${run.bloque}">Iniciar desde el bloque ${run.bloque}</button>`;
+      botones = `<button class="btn primary kn-big" data-kn="cardio-iniciar" data-b="${run.bloque}">${ic("play", 18)}Iniciar desde el bloque ${run.bloque}</button>`;
     }
-    return `<div class="kn-runner ${cls}" aria-live="polite">
+    const frac = (corriendo || pausado) && f ? Math.max(0, Math.min(1, restoCardio() / f.dur)) : run.estado === "fin" ? 0 : 1;
+    return `<div class="kn-runner ${cls} ${pausado ? "enpausa" : ""}" aria-live="polite">
       <div class="kn-phase">${esc(fase)}</div>
-      <div class="kn-time" id="knTime">${tiempo}</div>
+      <div class="kn-dial">
+        <svg class="kn-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="knRing" cx="60" cy="60" r="54" stroke-dasharray="${RING}" stroke-dashoffset="${(RING * (1 - frac)).toFixed(1)}"/></svg>
+        <div class="kn-time" id="knTime">${tiempo}</div>
+        ${foto && IMG[foto] ? media(foto, "dial") : ""}
+      </div>
       ${puntos}
       ${nombre ? `<div class="kn-exname">${esc(nombre)}</div>` : ""}
       ${desc ? `<div class="kn-exdesc">${esc(desc)}</div>` : ""}
@@ -455,7 +520,7 @@
     const o = CARDIO.bloques[b - 1][slot], v = varianteCardio(b, slot);
     const radio = (k, et) => `<label class="kn-opt ${v === k ? "sel" : ""}">
         <input type="radio" name="c${b}${slot}" value="${k}" data-kn-var="c${b}${slot}" ${v === k ? "checked" : ""} ${bloqueado ? "disabled" : ""}>
-        <span><b>${et}${esc(o[k][0])}</b><small>${esc(o[k][1])}</small></span></label>`;
+        <span class="kn-optxt"><b>${et}${esc(o[k][0])}</b><small>${esc(o[k][1])}</small></span>${media(o[k][0], "sm")}</label>`;
     return `<fieldset class="kn-ab"><legend>${slot}</legend>${radio("p", "")}${radio("a", "O bien: ")}</fieldset>`;
   }
   function vistaCardio() {
@@ -463,14 +528,14 @@
     const prep = CARDIO.prep.map((p) => `<section class="kn-card ${S.progreso.hechos[p.id] ? "done" : ""}">
         <h3>${esc(p.t)}</h3><p>${esc(p.d)}</p>
         <div class="kn-actions kn-noprint">
-          ${p.timers.map((s) => `<button class="btn" data-kn="aux" data-seg="${s}" data-et="${esc(p.timerLabel)}">${s >= 60 ? s / 60 + " min" : s + " s"}</button>`).join("")}
+          ${p.timers.map((s) => `<button class="btn" data-kn="aux" data-seg="${s}" data-et="${esc(p.timerLabel)}">${ic("timer")}${s >= 60 ? s / 60 + " min" : s + " s"}</button>`).join("")}
           <label class="kn-check"><input type="checkbox" data-kn-hecho="${p.id}" ${S.progreso.hechos[p.id] ? "checked" : ""}> Hecho</label>
         </div></section>`).join("");
     const bloques = CARDIO.bloques.map((b) => {
       const activo = enCurso && run.bloque === b.n;
       return `<section class="kn-card ${activo ? "active" : ""}">
         <div class="kn-blockhead"><h3>${String(b.n).padStart(2, "0")} · ${esc(b.t)}</h3>
-          ${!enCurso ? `<button class="btn kn-noprint" data-kn="cardio-iniciar" data-b="${b.n}">Iniciar aquí</button>` : ""}</div>
+          ${!enCurso ? `<button class="btn kn-noprint" data-kn="cardio-iniciar" data-b="${b.n}">${ic("play")}Iniciar aquí</button>` : ""}</div>
         <div class="kn-dose">20 s de trabajo + 10 s de pausa · alterna A/B x 4</div>
         ${opcionCardio(b.n, "A", activo)}${opcionCardio(b.n, "B", activo)}
         <p class="kn-dim">Al completar el bloque: descansa 1-2 minutos.</p>
@@ -498,33 +563,36 @@
       <section class="kn-card">
         <h3>Cierre</h3><p>${esc(CARDIO.cierre)}</p>
         <div class="kn-actions kn-noprint">
-          <button class="btn" data-kn="aux" data-seg="180" data-et="Marcha suave">3 min</button>
-          <button class="btn" data-kn="aux" data-seg="300" data-et="Marcha suave">5 min</button>
+          <button class="btn" data-kn="aux" data-seg="180" data-et="Marcha suave">${ic("timer")}3 min</button>
+          <button class="btn" data-kn="aux" data-seg="300" data-et="Marcha suave">${ic("timer")}5 min</button>
         </div>
       </section>
       ${formRegistro("cardio", alts.length ? "Alternativas: " + alts.join("; ") : "")}`;
   }
 
   /* ---------------- Vista: pesas ---------------- */
+  let reciente = ""; // serie recién marcada: anima solo ese botón
   function tarjetaEjercicio(e) {
     const alt = usaAlt(e), hechas = seriesHechas(e.id), completo = hechas >= e.series;
     const series = Array.from({ length: e.series }, (_, k) =>
-      `<button class="kn-set ${k < hechas ? "on" : ""}" data-kn="serie" data-ex="${e.id}" data-i="${k}" aria-pressed="${k < hechas}" title="Serie ${k + 1}">${k + 1}</button>`).join("");
+      `<button class="kn-set ${k < hechas ? "on" : ""} ${reciente === e.id + ":" + k ? "pop" : ""}" data-kn="serie" data-ex="${e.id}" data-i="${k}" aria-pressed="${k < hechas}" aria-label="Serie ${k + 1}" title="Serie ${k + 1}">${k < hechas ? ic("check", 20) : k + 1}</button>`).join("");
     const variante = e.alt ? `<div class="kn-variant kn-noprint">
         <label class="kn-opt ${!alt ? "sel" : ""}"><input type="radio" name="v-${e.id}" value="p" data-kn-var="${e.id}" ${!alt ? "checked" : ""}><span><b>${esc(e.nombre)}</b></span></label>
         <label class="kn-opt ${alt ? "sel" : ""}"><input type="radio" name="v-${e.id}" value="a" data-kn-var="${e.id}" ${alt ? "checked" : ""}><span><b>O bien: ${esc(e.alt.nombre)}</b></span></label>
       </div>` : "";
     return `<section class="kn-card kn-ex ${completo ? "done" : ""}" id="ex-${e.id}">
+      <div class="kn-exrow">${media(alt ? e.alt.nombre : e.nombre, "lg")}<div>
       <div class="kn-exhead"><span class="kn-num">${e.num}</span><h3>${esc(e.nombre)}</h3></div>
       <div class="kn-dose">${esc(e.dosis)}</div>
       <p>${esc(e.d)}</p>
       <p class="kn-dim">Clave: ${esc(e.clave)}</p>
+      ${notaImg(alt ? e.alt.nombre : e.nombre)}</div></div>
       ${e.alt ? `<div class="kn-alt"><b>O BIEN: ${esc(e.alt.nombre)}</b><p>${esc(e.alt.d)}</p></div>` : `<div class="kn-alt"><b>${AJ}</b><p>${esc(e.ajustes)}</p></div>`}
       <p class="kn-dim">Descanso de referencia: ${rango(e.descanso)}</p>
       ${variante}
       <div class="kn-track kn-noprint">
         <div class="kn-sets" role="group" aria-label="Series completadas">${series}<span class="kn-dim">${hechas}/${e.series} series</span></div>
-        ${e.seg ? `<button class="btn" data-kn="cronometrar" data-ex="${e.id}" ${completo ? "disabled" : ""}>Cronometrar ${e.seg} s</button>` : ""}
+        ${e.seg ? `<button class="btn" data-kn="cronometrar" data-ex="${e.id}" ${completo ? "disabled" : ""}>${ic("timer")}Cronometrar ${e.seg} s</button>` : ""}
         <label class="kn-load">Carga / ajuste<input type="text" data-kn-carga="${e.id}" value="${esc(S.cargas[e.id] || "")}" placeholder="p. ej. 8 kg"></label>
       </div>
     </section>`;
@@ -558,8 +626,8 @@
       <section class="kn-card ${S.progreso.hechos[ses + "-mov"] ? "done" : ""}">
         <h3>${esc(PESAS.intro[0][0])}</h3><p>${esc(PESAS.intro[0][1])}</p>
         <div class="kn-actions kn-noprint">
-          <button class="btn" data-kn="aux" data-seg="300" data-et="Movilidad">5 min</button>
-          <button class="btn" data-kn="aux" data-seg="420" data-et="Movilidad">7 min</button>
+          <button class="btn" data-kn="aux" data-seg="300" data-et="Movilidad">${ic("timer")}5 min</button>
+          <button class="btn" data-kn="aux" data-seg="420" data-et="Movilidad">${ic("timer")}7 min</button>
           <label class="kn-check"><input type="checkbox" data-kn-hecho="${ses}-mov" ${S.progreso.hechos[ses + "-mov"] ? "checked" : ""}> Hecho</label>
         </div>
       </section>
@@ -572,7 +640,7 @@
             <option value="max" ${S.descansoModo === "max" ? "selected" : ""}>máximo del rango</option>
             <option value="no" ${S.descansoModo === "no" ? "selected" : ""}>sin temporizador</option>
           </select></label>
-        <button class="btn" data-kn="reiniciar-sesion" data-ses="${ses}">Reiniciar contadores</button>
+        <button class="btn" data-kn="reiniciar-sesion" data-ses="${ses}">${ic("reset")}Reiniciar contadores</button>
       </div>
       ${grupos}
       ${P.cierre ? `<div class="prose kn-prose"><p>${esc(P.cierre)}</p></div>` : ""}
@@ -589,7 +657,7 @@
           <td data-l="Sesión realizada"><input type="text" data-kn-reg="${tipo}" data-i="${i}" data-f="sesion" value="${esc(r.sesion)}"></td>
           <td data-l="RPE /10"><input type="number" min="0" max="10" step="0.5" inputmode="decimal" data-kn-reg="${tipo}" data-i="${i}" data-f="rpe" value="${esc(r.rpe)}"></td>
           <td data-l="Carga / observación"><textarea rows="1" data-kn-reg="${tipo}" data-i="${i}" data-f="obs">${esc(r.obs)}</textarea></td>
-          <td class="kn-del"><button class="kn-x" data-kn="borrar-fila" data-tipo="${tipo}" data-i="${i}" aria-label="Eliminar fila" title="Eliminar fila">×</button></td>
+          <td class="kn-del"><button class="kn-x" data-kn="borrar-fila" data-tipo="${tipo}" data-i="${i}" aria-label="Eliminar fila" title="Eliminar fila">${ic("trash")}</button></td>
         </tr>`).join("") : `<tr><td colspan="5" class="kn-dim">Sin sesiones registradas.</td></tr>`;
       return `<section class="kn-card">
         <h3>${esc(R.t)}</h3><p class="kn-dim">${esc(R.sub)}</p>
@@ -597,8 +665,8 @@
           <thead><tr><th>Fecha / día</th><th>Sesión realizada</th><th>RPE /10</th><th>Carga / observación</th><th></th></tr></thead>
           <tbody>${cuerpo}</tbody></table></div>
         <div class="kn-actions">
-          <button class="btn" data-kn="nueva-fila" data-tipo="${tipo}">Añadir fila</button>
-          <a class="btn" href="#/kine/imprimir/${tipo}">Imprimir / PDF</a>
+          <button class="btn" data-kn="nueva-fila" data-tipo="${tipo}">${ic("plus")}Añadir fila</button>
+          <a class="btn" href="#/kine/imprimir/${tipo}">${ic("print")}Imprimir / PDF</a>
         </div>
       </section>`;
     };
@@ -607,8 +675,8 @@
       ${tabla("cardio")}${tabla("superior")}${tabla("inferior")}
       <section class="kn-card"><h3>¿Qué registrar?</h3><p>${esc(QUE_REGISTRAR)}</p></section>
       <div class="kn-actions">
-        <a class="btn primary" href="#/kine/imprimir/registro">Imprimir o guardar el registro en PDF</a>
-        <button class="btn" data-kn="exportar">Descargar respaldo (.json)</button>
+        <a class="btn primary" href="#/kine/imprimir/registro">${ic("print")}Imprimir o guardar el registro en PDF</a>
+        <button class="btn" data-kn="exportar">${ic("download")}Descargar respaldo (.json)</button>
       </div>`;
   }
 
@@ -688,7 +756,7 @@
     return `<div class="kn-noprint">${cabecera("imprimir", "Imprimir o guardar en PDF", "Versión imprimible", "Tamaño carta. Los registros guardados aparecen rellenos; las filas vacías quedan para completar a mano.")}
       <div class="kn-settings">
         <label>Contenido <select data-kn-alcance>${Object.keys(ALCANCES).map((k) => `<option value="${k}" ${k === a ? "selected" : ""}>${ALCANCES[k][0]}</option>`).join("")}</select></label>
-        <button class="btn primary" data-kn="imprimir">Imprimir o guardar como PDF</button>
+        <button class="btn primary" data-kn="imprimir">${ic("print")}Imprimir o guardar como PDF</button>
         <span class="kn-dim">En el diálogo de impresión elige “Guardar como PDF” como destino.</span>
       </div></div>
       <div class="kn-print">${ALCANCES[a][1]()}</div>`;
@@ -707,9 +775,11 @@
     else if (v === "registro") html = vistaRegistro();
     else if (v === "imprimir") html = vistaImprimir(partes[1]);
     else html = vistaPortada();
-    return `<div class="kn">${html}</div>`;
+    const cls = animar ? "kn kn-enter" : "kn";
+    animar = true;
+    return `<div class="${cls}">${html}</div>`;
   }
-  let cargado = false;
+  let cargado = false, animar = true;
 
   /* ---------------- DOM ---------------- */
   function $(id) { return typeof document !== "undefined" ? document.getElementById(id) : null; }
@@ -720,6 +790,7 @@
     if (partes[0] === "cardio" && $("knRunner") && !pintar.todo) { $("knRunner").innerHTML = htmlRunner(); return; }
     pintar.todo = false;
     const y = root.scrollY;
+    animar = false;
     host.innerHTML = render(partes);
     if (root.scrollTo) root.scrollTo(0, y);
   }
@@ -742,9 +813,21 @@
     if (!aux.activo) { bar.hidden = true; bar.innerHTML = ""; return; }
     bar.hidden = false;
     bar.className = "kn-bar-fixed " + aux.tipo;
-    bar.innerHTML = `<div><small>${esc(aux.etiqueta)}</small><b id="knBarTime">${mmss(Math.ceil((aux.fin - Date.now()) / 1000))}</b></div>
-      <div class="kn-actions"><button class="btn" data-kn="aux-mas">+15 s</button><button class="btn" data-kn="aux-omitir">Omitir</button></div>`;
+    bar.innerHTML = `<span class="kn-baric">${ic("timer", 22)}</span><div class="kn-bartxt"><small>${esc(aux.etiqueta)}</small><b id="knBarTime">${mmss(Math.ceil((aux.fin - Date.now()) / 1000))}</b></div>
+      <div class="kn-actions"><button class="btn" data-kn="aux-mas">${ic("plus")}15 s</button><button class="btn" data-kn="aux-omitir">${ic("skip")}Omitir</button></div>`;
   }
+
+  function abrirZoom(nombre) {
+    const url = gifUrl(nombre);
+    if (!url || typeof document === "undefined") return;
+    cerrarZoom();
+    const z = document.createElement("div");
+    z.id = "knZoom"; z.className = "kn-zoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", nombre);
+    z.innerHTML = `<figure><img src="${url}" alt="Animación de referencia: ${esc(nombre)}" width="360" height="360"><figcaption><b>${esc(nombre)}</b>${notaImg(nombre)}<span class="kn-dim">Toca para cerrar</span></figcaption></figure>`;
+    z.addEventListener("click", cerrarZoom);
+    document.body.appendChild(z);
+  }
+  function cerrarZoom() { const z = $("knZoom"); if (z) z.remove(); }
 
   function buscarEj(id) {
     const ses = id.split("-")[0];
@@ -753,11 +836,13 @@
   function marcarSerie(e, n) {
     const antes = seriesHechas(e.id);
     S.progreso.series[e.id] = n; guardar();
+    reciente = n > antes ? e.id + ":" + (n - 1) : "";
     if (n > antes && S.descansoModo !== "no") {
       const seg = e.descanso[S.descansoModo === "max" ? 1 : 0];
       iniciarAux(`Descanso · ${e.num} ${usaAlt(e) ? e.alt.nombre : e.nombre} (${n}/${e.series})`, seg, "descanso");
     }
     repintar();
+    reciente = "";
   }
 
   function onClick(ev) {
@@ -770,6 +855,7 @@
       case "cardio-saltar": saltarFase(); break;
       case "cardio-mas": if (run.estado === "pausado") run.resto += 30000; else run.fin += 30000; run.ultimoSeg = -1; pintar(); break;
       case "cardio-reiniciar": reiniciarCardio(); repintar(); break;
+      case "zoom": ev.preventDefault(); abrirZoom(d.n); break;
       case "ir-form": ev.preventDefault(); $("knForm") && $("knForm").scrollIntoView({ behavior: "smooth" }); break;
       case "aux": iniciarAux(d.et, +d.seg, "descanso"); break;
       case "serie": {
@@ -849,12 +935,13 @@
       document.addEventListener("click", onClick);
       document.addEventListener("input", onInput);
       document.addEventListener("change", onChange);
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") cerrarZoom(); });
     }
     pintarBarra();
   }
   /** Al salir de #/kine: detiene temporizadores y libera la pantalla. */
   function unmount() {
-    detenerCardio();
+    detenerCardio(); cerrarZoom();
     aux.activo = false; aux.alTerminar = null;
     if (tick) { clearInterval(tick); tick = null; }
     pantallaActiva(false);
@@ -862,7 +949,7 @@
   }
 
   const api = { render, mount, unmount, useStorage, memoria, secuenciaCardio, ejercicios,
-    CARDIO, PESAS, REGISTROS, TABATA, estado: () => S };
+    CARDIO, PESAS, REGISTROS, TABATA, IMG, GIF, estado: () => S };
   root.KineUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
