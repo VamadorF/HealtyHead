@@ -948,7 +948,7 @@
   }
 
   const api = { render, mount, unmount, useStorage, memoria, secuenciaCardio, ejercicios,
-    CARDIO, PESAS, REGISTROS, TABATA, IMG, GIF, estado: () => S };
+    CARDIO, PESAS, REGISTROS, TABATA, IMG, GIF, gifUrl, estado: () => S };
   root.KineUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

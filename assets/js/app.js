@@ -164,12 +164,12 @@ function viewHome() {
   const primera = ult && ult.indexOf("-") > 0 ? ult : "superior-3";   // sin historial: Brazos y hombros
   const rapidas = CoachUI.rutinas().filter((r) => r.id.indexOf("-") > 0)
     .sort((a, b) => (b.id === primera) - (a.id === primera))
-    .map((r) => `<a class="qs-item" href="#/coach/${r.id}"><b>${r.nombre}</b><small>${r.origen.replace("Guía 02 · ", "")} · ${r.pasos.length} ejercicios${r.id === ult ? " · la última" : ""}</small></a>`).join("");
+    .map((r) => `<a class="qs-item" href="#/coach/${r.id}">${CoachUI.miniatura(r.id)}<b>${r.nombre}</b><small>${r.origen.replace("Guía 02 · ", "")} · ${r.pasos.length} ejercicios${r.id === ult ? " · la última" : ""}</small></a>`).join("");
   return `
     <section class="quick" aria-label="Empezar ahora">
       <div class="qs-head"><h2>Empezar ahora</h2><a href="#/coach">Todas las rutinas</a></div>
       <div class="qs-row">${rapidas}
-        <a class="qs-item" href="#/rutina"><b>Cronómetro</b><small>Trabajo y descanso con avisos</small></a></div>
+        <a class="qs-item" href="#/rutina">${CoachUI.miniatura("crono", "reloj")}<b>Cronómetro</b><small>Trabajo y descanso con avisos</small></a></div>
     </section>
     <section class="hero reveal">
       <h1>Tu salud, organizada por <span>evidencia</span></h1>

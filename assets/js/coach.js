@@ -248,6 +248,24 @@
     return out;
   }
   const rutina = (id) => rutinas().find((r) => r.id === id) || null;
+  /* Imagen que identifica cada rutina: un ejercicio propio de esa rutina con animación verificada. */
+  const PORTADA = { "superior-1": "Bicho muerto", "superior-2": "Flexiones de brazos", "superior-3": "Curl de bíceps con mancuernas", superior: "Press de hombros con mancuernas",
+    "inferior-1": "Plancha lateral dinámica", "inferior-2": "Sentadilla goblet", "inferior-3": "Peso muerto con mancuernas", inferior: "Estocadas con mancuernas", cardio: "Escaladores / mountain climbers" };
+  const ICONO = {
+    brazo: '<path d="M6.5 8.5v7M4 10v4M17.5 8.5v7M20 10v4M6.5 12h11"/>',
+    pierna: '<path d="M9 3.5v6l-1.5 5.5.5 5.5h-3M14.5 3.5l.5 6 1.5 5-1 6h3"/>',
+    pulso: '<path d="M3 12h4l2-5 3.5 10 2.5-7 1.5 2H21"/>',
+    reloj: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M9.5 3.5h5"/>',
+    cuerpo: '<circle cx="12" cy="5" r="2"/><path d="M12 7.5v6.5M7 10l5-1.5 5 1.5M12 14l-3 6M12 14l3 6"/>',
+    lista: '<path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+    grilla: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  };
+  const svg = (n, t) => `<svg viewBox="0 0 24 24" width="${t || 24}" height="${t || 24}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONO[n]}</svg>`;
+  /** Miniatura de una rutina: animación del ejercicio de portada y, debajo, un icono que queda visible si la imagen no carga. */
+  function miniatura(id, icono) {
+    const K = root.KineUI, url = K && K.gifUrl && PORTADA[id] ? K.gifUrl(PORTADA[id]) : "";
+    return `<span class="co-thumb ${url ? "" : "solo-icono"}">${svg(icono || (id.indexOf("inferior") === 0 ? "pierna" : "brazo"), 26)}${url ? `<img src="${url}" alt="" loading="lazy" decoding="async" width="180" height="180" onerror="this.remove()">` : ""}</span>`;
+  }
   function minutos(r) {
     const s = r.pasos.reduce((a, p) => a + p.series * ((p.seg || p.reps * 3) * (p.porLado ? 2 : 1) + p.descanso), 0);
     return Math.max(1, Math.round(s / 60));
@@ -256,7 +274,7 @@
   /* ---------------- Estado ---------------- */
   const LIBRES = ["Sentadilla", "Flexiones de brazos", "Curl de bíceps con mancuernas", "Press de hombros con mancuernas", "Elevaciones laterales", "Otro movimiento vertical"];
   const KEY = "hh-coach-v2";
-  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "" };
+  let S = { ej: 0, reps: 10, series: 3, descanso: 60, voz: false, sens: 2, cara: "user", ultima: "", lista: "grilla" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* noop */ }
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* noop */ } };
   const SENS = [3.4, 2.8, 2.2, 1.7, 1.3];
@@ -488,9 +506,13 @@
       <span class="rt-unit">${unidad}</span></div>`;
   }
   const flecha = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  function tarjeta(href, id, icono, titulo, meta, ultima) {
+    return `<a class="co-rut ${ultima ? "ultima" : ""}" href="${href}">${miniatura(id, icono)}
+      <span class="co-rut-t"><b>${esc(titulo)}</b><small>${esc(meta)}</small></span><span class="co-go">${flecha}</span></a>`;
+  }
   function filaRutina(r) {
-    return `<a class="co-rut ${S.ultima === r.id ? "ultima" : ""}" href="#/coach/${r.id}">
-      <span class="co-rut-t"><b>${esc(r.nombre)}</b><small>${esc(r.origen)} · ${r.pasos.length} ${r.pasos.length === 1 ? "ejercicio" : "ejercicios"} · unos ${minutos(r)} min${S.ultima === r.id ? " · la última que hiciste" : ""}</small></span>${flecha}</a>`;
+    const u = S.ultima === r.id;
+    return tarjeta("#/coach/" + r.id, r.id, "", r.nombre, `${r.origen.replace("Guía 02 · ", "")} · ${r.pasos.length} ${r.pasos.length === 1 ? "ejercicio" : "ejercicios"} · ${minutos(r)} min${u ? " · la última" : ""}`, u);
   }
   function botonesInicio(id) {
     return `${L.error ? `<p class="co-error" role="alert">${esc(L.error)}</p>` : ""}
@@ -502,18 +524,21 @@
   }
   function vistaInicio() {
     const rs = rutinas(), grupos = rs.filter((r) => r.id.indexOf("-") > 0), completas = rs.filter((r) => r.id.indexOf("-") < 0);
-    return `<h2 class="section-title">Ejercicio</h2>
+    const g = S.lista !== "lista";
+    const cont = (h) => `<div class="co-ruts ${g ? "grilla" : ""}">${h}</div>`;
+    return `<div class="co-head"><h2 class="section-title">Ejercicio</h2>
+        <div class="co-vista" role="group" aria-label="Forma de ver las rutinas">
+          <button type="button" data-co="vista" data-v="grilla" class="${g ? "on" : ""}" aria-pressed="${g}" aria-label="Ver en cuadrícula" title="Cuadrícula">${svg("grilla", 20)}</button>
+          <button type="button" data-co="vista" data-v="lista" class="${g ? "" : "on"}" aria-pressed="${!g}" aria-label="Ver en lista" title="Lista">${svg("lista", 20)}</button>
+        </div></div>
       <p class="section-sub">Elige una rutina y empieza. Sin formularios ni calendario.</p>
       <h3 class="co-h">Rutinas recomendadas</h3>
-      <div class="co-ruts">${grupos.map(filaRutina).join("")}</div>
+      ${cont(grupos.map(filaRutina).join(""))}
       <h3 class="co-h">Sesiones completas</h3>
-      <div class="co-ruts">${completas.map(filaRutina).join("")}
-        <a class="co-rut" href="#/kine/cardio"><span class="co-rut-t"><b>Cardio por intervalos</b><small>Guía 01 · 4 bloques tipo Tabata · temporizador de Mi librillo</small></span>${flecha}</a></div>
+      ${cont(completas.map(filaRutina).join("") + tarjeta("#/kine/cardio", "cardio", "pulso", "Cardio por intervalos", "Guía 01 · 4 bloques tipo Tabata"))}
       <h3 class="co-h">Otras formas de empezar</h3>
-      <div class="co-ruts">
-        <a class="co-rut" href="#/coach/libre"><span class="co-rut-t"><b>Un solo ejercicio</b><small>Elige el ejercicio, las repeticiones y las series</small></span>${flecha}</a>
-        <a class="co-rut" href="#/rutina"><span class="co-rut-t"><b>Cronómetro de trabajo y descanso</b><small>Tabata, intervalos o series con avisos sonoros</small></span>${flecha}</a>
-      </div>`;
+      ${cont(tarjeta("#/coach/libre", "libre", "cuerpo", "Un solo ejercicio", "Eliges ejercicio, repeticiones y series")
+        + tarjeta("#/rutina", "crono", "reloj", "Cronómetro", "Trabajo y descanso con avisos sonoros"))}`;
   }
   function vistaRutina(r) {
     return `<h2 class="section-title">${esc(r.nombre)}</h2>
@@ -609,6 +634,7 @@
         S[d.k] = Math.max(+d.min, Math.min(+d.max, (+S[d.k] || 0) + +d.d)); guardar();
         const i = b.parentNode.querySelector("input"); if (i) i.value = S[d.k]; break;
       }
+      case "vista": S.lista = d.v === "lista" ? "lista" : "grilla"; guardar(); pintar(); break;
       case "empezar": { const plan = d.id === "libre" ? planLibre() : rutina(d.id); if (plan) comenzar(plan, d.cam === "1"); break; }
       case "mas": L.cont.ajustar(1); alContar(); break;
       case "menos": L.cont.ajustar(-1); { const n = $("coNum"); if (n) n.textContent = L.cont.reps; } break;
@@ -643,7 +669,7 @@
   /** true durante una sesión (la navegación por gestos se desactiva). */
   const activo = () => !!(L.plan && L.estado !== "config" && L.estado !== "fin");
 
-  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, rutinas, rutina, paso, POSE, P, AW, AH,
+  const api = { render, mount, unmount, activo, perfil, desplazamiento, crearContador, consejo, angulo, medidas, crearContadorAngulo, rutinas, rutina, paso, miniatura, PORTADA, POSE, P, AW, AH,
     _modelo: () => cargarModelo(), _L: L };
   root.CoachUI = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

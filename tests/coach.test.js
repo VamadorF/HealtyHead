@@ -100,11 +100,22 @@ assert.deepStrictEqual([inf[6].nombre, inf[6].reps, inf[6].repsMax], ["Puente de
 assert.strictEqual(C.rutina("superior").pasos[1].porLado, true, "Press Pallof: por lado");
 assert.strictEqual(C.rutina("superior").pasos[2].porLado, false, "alternadas totales no se duplica por lado");
 
+/* Portadas: cada imagen es de un ejercicio que pertenece a esa rutina y tiene animación verificada */
+const K = require("../assets/js/kine.js");
+C.rutinas().forEach((r) => {
+  const nombre = C.PORTADA[r.id];
+  assert.ok(nombre && r.pasos.some((p) => p.nombre === nombre), "portada ajena a la rutina " + r.id);
+  assert.ok(K.gifUrl(nombre), "portada sin animación: " + nombre);
+});
+assert.strictEqual(new Set(C.rutinas().map((r) => C.PORTADA[r.id])).size, 8, "cada rutina tiene una imagen distinta");
+assert.ok(C.miniatura("superior-3").includes("<img") && C.miniatura("crono", "reloj").includes("solo-icono"));
+
 /* Consejos y vistas */
 const cont = C.crearContador();
 assert.ok(C.consejo(cont, 10).includes("Cuando quieras"));
 const inicio = C.render([]);
 assert.ok(inicio.includes("Rutinas recomendadas") && inicio.includes("Brazos y hombros") && inicio.includes("#/coach/superior-3"));
+assert.ok(inicio.includes("co-ruts grilla") && inicio.includes('data-co="vista"') && inicio.includes("co-thumb"));
 const det = C.render(["superior-3"]);
 assert.ok(det.includes("Empezar con cámara") && det.includes("Empezar sin cámara") && det.includes("3 x 8") && det.includes("DEMO"));
 
