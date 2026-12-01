@@ -79,7 +79,7 @@
       id: "musculo-y-fuerza",
       titulo: "Cómo funcionan los músculos y por qué el ejercicio nos hace más fuertes",
       resumen: "Del sarcómero a la unidad motora: cómo se produce la fuerza, qué cambia en el sistema nervioso y en el músculo cuando entrenamos, y qué condiciones necesita esa adaptación.",
-      categoria: "Anatomía y fisiología",
+      categoria: "Anatomía y fisiología", portada: "fuerza",
       publicado: "2026-12-01", revisado: "2026-12-01", vigenciaDias: 365,
       secciones: [
         { id: "resumen", t: "En pocas líneas", html: `
@@ -194,6 +194,45 @@
     },
   ];
 
+  /* El resto de los artículos vive en assets/js/biblioteca-datos.js (solo datos). */
+  (root.BIBLIOTECA_DATOS || []).forEach((a) => { if (!ARTICULOS.some((x) => x.id === a.id)) ARTICULOS.push(a); });
+
+  /* ---------------- Figuras: se dibujan a partir de datos ---------------- */
+  const escF = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (n) => String(n).replace(".", ",");
+  const FIGURAS = {
+    pasos(d) {
+      return `<ol class="bf-pasos">${d.items.map((x) => `<li><b>${escF(x.t)}</b><span>${escF(x.d)}</span></li>`).join("")}</ol>`;
+    },
+    barras(d) {
+      const max = Math.max.apply(null, d.items.map((x) => +x.valor || 0)) || 1;
+      return `<div class="bf-barras">${d.items.map((x) => `<div class="bf-barra"><span class="bf-et">${escF(x.etiqueta)}</span>
+        <span class="bf-pista"><i style="width:${Math.max(2, Math.round((+x.valor / max) * 100))}%"></i></span><span class="bf-val">${num(x.valor)}${d.unidad ? " " + escF(d.unidad) : ""}</span></div>`).join("")}</div>`;
+    },
+    escala(d) {
+      const t = d.tramos, ini = +t[0].desde, fin = +t[t.length - 1].hasta, tot = fin - ini || 1;
+      return `<div class="bf-escala"><div class="bf-tramos">${t.map((x, i) => `<span style="flex:${Math.max(0.6, ((+x.hasta - +x.desde) / tot) * t.length).toFixed(2)}" class="bf-t${i % 5}"><b>${escF(x.etiqueta)}</b><small>${num(x.desde)}–${num(x.hasta)}${d.unidad ? " " + escF(d.unidad) : ""}</small></span>`).join("")}</div></div>`;
+    },
+    tabla(d) {
+      return `<div class="bf-tabla"><table><thead><tr>${d.columnas.map((c) => `<th>${escF(c)}</th>`).join("")}</tr></thead>
+        <tbody>${d.filas.map((f) => `<tr>${f.map((c) => `<td>${escF(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    },
+  };
+  function figura(f) {
+    const dib = FIGURAS[f.tipo];
+    if (!dib) return "";
+    return `<figure class="bib-fig">${f.titulo ? `<div class="bf-titulo">${escF(f.titulo)}</div>` : ""}${dib(f.datos)}${f.pie ? `<figcaption>${escF(f.pie)}</figcaption>` : ""}</figure>`;
+  }
+  const figurasDe = (a, secId) => (a.figuras || []).filter((f) => f.despues === secId).map(figura).join("");
+  function animaciones(a) {
+    const K = root.KineUI, l = (a.animaciones || []).filter((n) => K && K.gifUrl && K.gifUrl(n));
+    if (!l.length) return "";
+    return `<figure class="bib-fig"><div class="bf-titulo">Ejercicios mencionados</div><div class="bf-anim">${l.map((n) => `<span><img src="${K.gifUrl(n)}" alt="Animación: ${escF(n)}" loading="lazy" decoding="async" width="180" height="180" onerror="this.parentNode.remove()"><small>${escF(n)}</small></span>`).join("")}</div>
+      <figcaption>Animaciones de referencia de la biblioteca de ejercicios del sitio.</figcaption></figure>`;
+  }
+  const PORTADAS = ["cardio", "nutricion", "sueno", "mente", "fuerza", "longevidad"];
+  const portada = (a) => (PORTADAS.indexOf(a.portada) >= 0 ? `assets/img/areas/${a.portada}.jpg` : "");
+
   /* ---------------- Vistas ---------------- */
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sinEtiquetas = (h) => String(h).replace(/<svg[\s\S]*?<\/svg>/g, " ").replace(/<[^>]+>/g, " ").replace(/\[\[\d+\]\]/g, " ");
@@ -206,18 +245,21 @@
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
   let filtro = { q: "", cat: "" };
+  const _texto = {};
+  const texto = (a) => _texto[a.id] || (_texto[a.id] = norm(a.titulo + " " + a.resumen + " " + a.categoria + " " + a.secciones.map((s) => s.t + " " + sinEtiquetas(s.html)).join(" ")));
   function tarjeta(a) {
     const e = estado(a);
     return `<a class="bib-card ${e.archivado ? "arch" : ""}" href="#/biblioteca/${a.id}">
+      ${portada(a) ? `<span class="bib-thumb"><img src="${portada(a)}" alt="" loading="lazy" decoding="async"></span>` : ""}
       <span class="bib-cat">${esc(a.categoria)}</span>
       <b>${esc(a.titulo)}</b>
       <span class="bib-res">${esc(a.resumen)}</span>
-      <span class="bib-meta"><span class="bib-est ${e.clave}">${e.etiqueta}</span><span>${minutos(a)} min de lectura</span><span>${a.fuentes.length} fuentes</span><span>Revisado el ${legible(fecha(a.revisado))}</span></span>
+      <span class="bib-meta"><span class="bib-est ${e.clave}">${e.etiqueta}</span><span>${minutos(a)} min</span><span>${a.fuentes.length} fuentes</span></span>
       ${e.archivado ? `<span class="bib-motivo">${esc(e.detalle)}</span>` : ""}</a>`;
   }
   function lista() {
     const q = norm(filtro.q);
-    const ok = (a) => (!filtro.cat || a.categoria === filtro.cat) && (!q || norm(a.titulo + " " + a.resumen + " " + a.categoria + " " + a.secciones.map((s) => s.t).join(" ")).indexOf(q) >= 0);
+    const ok = (a) => (!filtro.cat || a.categoria === filtro.cat) && (!q || texto(a).indexOf(q) >= 0);
     const todos = ARTICULOS.filter(ok), vig = todos.filter((a) => !estado(a).archivado), arch = todos.filter((a) => estado(a).archivado);
     return `${vig.length ? `<div class="bib-grid">${vig.map(tarjeta).join("")}</div>` : `<p class="bib-vacio">No hay artículos vigentes con ese filtro.</p>`}
       <details class="bib-archivo" ${arch.length ? "open" : ""}><summary>Archivo · ${arch.length} ${arch.length === 1 ? "artículo" : "artículos"}</summary>
@@ -228,7 +270,7 @@
     const cats = [...new Set(ARTICULOS.map((a) => a.categoria))];
     return `<div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span>Biblioteca</div>
       <h2 class="section-title">Biblioteca</h2>
-      <p class="section-sub">Artículos extensos con sus fuentes para entender cómo funciona el cuerpo. Cada artículo tiene fecha de revisión: al vencer se marca y pasa al archivo.</p>
+      <p class="section-sub">${ARTICULOS.length} artículos con sus fuentes para entender cómo funciona el cuerpo. Cada artículo tiene fecha de revisión: al vencer se marca y pasa al archivo.</p>
       <div class="bib-barra">
         <input type="search" id="bibQ" placeholder="Buscar en la biblioteca" value="${esc(filtro.q)}" aria-label="Buscar en la biblioteca">
         <div class="bib-cats" role="group" aria-label="Categoría">
@@ -242,6 +284,7 @@
     const e = estado(a);
     return `<div class="crumbs"><a href="#/">Inicio</a><span class="sep">›</span><a href="#/biblioteca">Biblioteca</a><span class="sep">›</span>${esc(a.categoria)}</div>
       <article class="bib-art">
+        ${portada(a) ? `<div class="bib-portada"><img src="${portada(a)}" alt="" decoding="async"></div>` : ""}
         <header>
           <span class="bib-cat">${esc(a.categoria)}</span>
           <h1>${esc(a.titulo)}</h1>
@@ -254,7 +297,7 @@
             ${a.secciones.map((s) => `<a href="#/biblioteca/${a.id}" data-bib-ir="s-${s.id}">${esc(s.t)}</a>`).join("")}
             <a href="#/biblioteca/${a.id}" data-bib-ir="fuentes">Fuentes</a></nav>
           <div class="bib-cuerpo">
-            ${a.secciones.map((s) => `<section id="s-${s.id}"><h2>${esc(s.t)}</h2>${conCitas(a, s.html)}</section>`).join("")}
+            ${a.secciones.map((s, i) => `<section id="s-${s.id}"><h2>${esc(s.t)}</h2>${conCitas(a, s.html)}${figurasDe(a, s.id)}${i === a.secciones.length - 2 ? animaciones(a) : ""}</section>`).join("")}
             <section id="fuentes"><h2>Fuentes</h2>
               <ol class="bib-fuentes">${a.fuentes.map((f, i) => `<li id="f${i + 1}">${esc(f.cita)} <a href="${esc(f.url)}" target="_blank" rel="noopener">Ver fuente</a></li>`).join("")}</ol>
             </section>
@@ -290,7 +333,7 @@
   }
 
   const Vigencia = { fecha, legible, revision, estado, sello, REVISION_SEMANAL, DIA };
-  const api = { render, mount, ARTICULOS, articulo, estado, citas, palabras, minutos, Vigencia };
+  const api = { render, mount, ARTICULOS, articulo, estado, citas, palabras, minutos, figura, FIGURAS, PORTADAS, Vigencia };
   root.BibliotecaUI = api; root.Vigencia = Vigencia;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
