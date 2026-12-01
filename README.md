@@ -41,7 +41,8 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
   reconocimiento de voz del navegador y lleva la cuenta.
 - **Móvil**: barra de pestañas inferior y gestos (deslizar entre secciones, deslizar hacia
   abajo para cerrar).
-- **Biblioteca** (`#/biblioteca`): artículos extensos con fuentes numeradas. Cada artículo tiene
+- **Biblioteca** (`#/biblioteca`): 16 artículos extensos con fuentes numeradas, portada y figuras.
+  Los artículos nuevos se añaden con `node tools/biblioteca-importar.js archivo.json`, que valida citas y fuentes. Cada artículo tiene
   fecha de revisión y vigencia; al vencer se marca y pasa al archivo automáticamente, y puede
   archivarse antes con un motivo si queda obsoleto.
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,

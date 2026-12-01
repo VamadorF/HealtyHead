@@ -10,6 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const raiz = path.join(__dirname, "..");
+require(path.join(raiz, "assets/js/biblioteca-datos.js"));
 const B = require(path.join(raiz, "assets/js/biblioteca.js"));
 const V = B.Vigencia;
 const DB = vm.runInNewContext(fs.readFileSync(path.join(raiz, "assets/js/data.js"), "utf8") + "; DB");

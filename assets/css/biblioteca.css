@@ -58,6 +58,7 @@
 .bf-tabla { overflow-x: auto; }
 .bf-tabla table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.4; }
 .bf-tabla th { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border-2); color: var(--ink); font-size: 12.5px; }
+.bf-tabla th, .bf-tabla td { overflow-wrap: anywhere; }
 .bf-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text); }
 .bf-anim { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .bf-anim span { display: grid; gap: 6px; }
@@ -95,7 +96,9 @@
 .bib-fuentes { font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
 .bib-fuentes li { scroll-margin-top: 80px; padding: 2px 4px; border-radius: 6px; overflow-wrap: anywhere; }
 .bib-flash { animation: bibFlash 1.4s ease; }
-.bib-fig { margin: 20px 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); }
+.bib-cuerpo { min-width: 0; }
+.bib-cuerpo section { min-width: 0; overflow-wrap: anywhere; }
+.bib-fig { min-width: 0; max-width: 100%; box-sizing: border-box; margin: 20px 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); }
 .bib-fig svg { display: block; width: 100%; height: auto; }
 .bib-fig .bib-fino { stroke: var(--brand); }
 .bib-fig .bib-grueso { stroke: var(--gold); }
@@ -103,7 +106,7 @@
 @keyframes bibFlash { 0%, 60% { background: var(--brand-soft); } 100% { background: transparent; } }
 
 @media (max-width: 860px) {
-  .bib-cols { grid-template-columns: 1fr; gap: 18px; }
+  .bib-cols { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .bib-toc { position: static; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; grid-template-columns: 1fr 1fr; column-gap: 16px; }
   .bib-toc span { grid-column: 1 / -1; }
   .bib-toc a { min-height: 36px; display: flex; align-items: center; }

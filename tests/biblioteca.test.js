@@ -1,6 +1,8 @@
 "use strict";
 /** Biblioteca: vigencia, archivo automático e integridad de las citas. */
 const assert = require("assert");
+require("../assets/js/kine.js");
+require("../assets/js/biblioteca-datos.js");
 const B = require("../assets/js/biblioteca.js");
 const V = B.Vigencia, D = V.DIA, dia = (s) => V.fecha(s);
 
@@ -43,10 +45,19 @@ B.ARTICULOS.forEach((a) => {
   assert.ok(!/\[\[\d+\]\]/.test(html), "quedan citas sin convertir");
   a.secciones.forEach((s) => assert.ok(html.includes(`id="s-${s.id}"`)));
 });
+/* Artículos importados: portada, figuras bien formadas y dibujables */
+assert.strictEqual(B.ARTICULOS.length, 16, "1 artículo propio + 15 importados");
+B.ARTICULOS.forEach((a) => {
+  assert.ok(B.PORTADAS.includes(a.portada), a.id + ": portada");
+  (a.figuras || []).forEach((f) => { const h = B.figura(f); assert.ok(h.includes("bib-fig") && !h.includes("undefined") && !h.includes("NaN"), a.id + ": figura " + f.tipo); });
+  assert.ok(a.id === "musculo-y-fuerza" || (a.figuras && a.figuras.length), a.id + ": sin figuras");
+  assert.ok(B.palabras(a) >= 1000, a.id + ": " + B.palabras(a) + " palabras");
+});
+assert.ok(B.render(["zona-media-y-espalda"]).includes("Ejercicios mencionados"), "los artículos de ejercicio muestran animaciones");
 const m = B.articulo("musculo-y-fuerza");
 assert.ok(m && B.palabras(m) > 1300, "el artículo sobre el músculo es extenso: " + B.palabras(m) + " palabras");
 assert.strictEqual(m.fuentes.length, 16);
 assert.ok(B.render([]).includes("Archivo") && B.render([]).includes(m.titulo));
 assert.ok(B.render(["no-existe"]).includes("Biblioteca"));
 
-console.log("biblioteca ok ·", B.ARTICULOS.length, "artículo ·", B.palabras(m), "palabras ·", m.fuentes.length, "fuentes");
+console.log("biblioteca ok ·", B.ARTICULOS.length, "artículos ·", B.ARTICULOS.reduce((n, a) => n + a.fuentes.length, 0), "fuentes ·", B.ARTICULOS.reduce((n, a) => n + B.palabras(a), 0), "palabras");
