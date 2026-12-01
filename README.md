@@ -41,6 +41,9 @@ Luego abre **http://127.0.0.1:8899** en tu navegador.
   reconocimiento de voz del navegador y lleva la cuenta.
 - **Móvil**: barra de pestañas inferior y gestos (deslizar entre secciones, deslizar hacia
   abajo para cerrar).
+- **Biblioteca** (`#/biblioteca`): artículos extensos con fuentes numeradas. Cada artículo tiene
+  fecha de revisión y vigencia; al vencer se marca y pasa al archivo automáticamente, y puede
+  archivarse antes con un motivo si queda obsoleto.
 - **Documentación y bibliografía** (`#/documentacion`, enlazada solo desde el pie): avisos,
   bibliografía por área, fuentes en vivo, créditos y tratamiento de datos.
 - **Mi librillo** (`#/kine`): la guía entregada por el kinesiólogo (cardio por intervalos tipo
@@ -63,12 +66,31 @@ assets/css/kine.css      # Estilos e impresión (carta) de Mi librillo
 assets/css/minimal.css   # Capa minimalista: menos cajas y bordes, más aire
 assets/js/rutina.js      # Cronómetro de rutina y avisos sonoros
 assets/js/coach.js       # Coach (demo): conteo de repeticiones con la cámara
+assets/js/biblioteca.js  # Biblioteca (artículos con fuentes) y cálculo de vigencia
+tools/revision.js        # Informe de contenido pendiente de revisión
 assets/js/gestures.js    # Gestos táctiles de navegación
 assets/css/rutina.css    # Estilos de Rutina y Coach
 assets/css/mobile.css    # Capa responsive: tamaños táctiles, barra de pestañas inferior, áreas seguras
 assets/js/app.js         # Router SPA + render + integración con la API
 vercel.json              # Cabeceras y empaquetado del dataset para Vercel
 ```
+
+## Revisión semanal del contenido
+
+Las guías y la tier list muestran un sello calculado a partir de su fecha `actualizado`
+(`assets/js/data.js`): «al día» si se revisaron en los últimos 7 días, «pendiente» si no.
+
+```bash
+node tools/revision.js             # qué contenido toca revisar
+node tools/revision.js --estricto  # igual, y termina con error si hay pendientes
+```
+
+Para dar una guía por revisada: contrastar su contenido con las fuentes de su bibliografía,
+corregir lo que haya cambiado y poner la fecha del día en `actualizado`. La fecha solo se
+cambia tras revisar; el sello no debe ponerse al día sin revisión.
+
+Para la biblioteca (`assets/js/biblioteca.js`): actualizar `revisado` al revisar un artículo, o
+añadir `archivado: { fecha, motivo, reemplazo }` si queda obsoleto.
 
 ## Despliegue en Vercel
 

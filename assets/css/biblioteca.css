@@ -1,0 +1,72 @@
+/* ============================================================
+   HEALTHYHEAD — Biblioteca y sellos de vigencia
+   ============================================================ */
+.rev-sello { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12.5px; color: var(--text-dim); }
+.rev-sello i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+.rev-sello.pend { color: var(--gold); }
+.rev-sello.pend i { background: var(--gold); }
+
+.bib { max-width: 1000px; margin: 0 auto; }
+.bib-barra { display: grid; gap: 12px; margin: 0 0 20px; }
+.bib-barra input { width: 100%; max-width: 420px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font: 15px var(--font-body); outline: none; }
+.bib-barra input:focus { border-color: var(--brand); }
+.bib-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.bib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.bib-card { display: grid; gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s, transform .15s; }
+.bib-card:hover { border-color: var(--brand); text-decoration: none; transform: translateY(-2px); }
+.bib-card b { font-family: var(--font-head); font-size: 19px; line-height: 1.25; color: var(--ink); }
+.bib-card.arch { opacity: .78; border-style: dashed; }
+.bib-cat { font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--brand); }
+.bib-res { font-size: 14px; color: var(--text-dim); }
+.bib-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--text-dim); margin: 0; }
+.bib-est { padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: .3px; background: var(--brand-soft); color: var(--brand); }
+.bib-est.por-vencer { background: rgba(195, 162, 86, .16); color: var(--gold); }
+.bib-est.vencido, .bib-est.obsoleto { background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--border-2); }
+.bib-motivo { font-size: 12.5px; color: var(--gold); }
+.bib-archivo { margin-top: 28px; border-top: 1px solid var(--border); }
+.bib-archivo summary { cursor: pointer; padding: 16px 0; font-family: var(--font-head); font-size: 17px; color: var(--ink); }
+.bib-nota, .bib-vacio { font-size: 13px; color: var(--text-dim); margin: 0 0 14px; }
+
+/* Lectura */
+.bib-art header { max-width: 720px; margin-bottom: 28px; }
+.bib-art h1 { margin: 8px 0 10px; font-size: 34px; line-height: 1.15; letter-spacing: -.4px; color: var(--ink); }
+.bib-art header .bib-res { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
+.bib-aviso { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 12px; font-size: 14px; color: var(--text); }
+.bib-cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; align-items: start; }
+.bib-toc { position: sticky; top: 76px; display: grid; gap: 2px; font-size: 13px; }
+.bib-toc span { font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--text-faint); margin-bottom: 6px; }
+.bib-toc a { padding: 6px 0; color: var(--text-dim); line-height: 1.3; }
+.bib-toc a:hover { color: var(--ink); text-decoration: none; }
+.bib-cuerpo { max-width: 68ch; font-size: 16px; line-height: 1.7; color: var(--text); }
+.bib-cuerpo section { scroll-margin-top: 72px; }
+.bib-cuerpo h2 { margin: 40px 0 12px; font-size: 24px; line-height: 1.2; color: var(--ink); }
+.bib-cuerpo section:first-child h2 { margin-top: 0; }
+.bib-cuerpo h4 { margin: 24px 0 6px; font: 700 16px var(--font-body); color: var(--ink); }
+.bib-cuerpo p { margin: 0 0 14px; }
+.bib-cuerpo ul, .bib-cuerpo ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; }
+.bib-cuerpo a { text-decoration: underline; text-underline-offset: 3px; }
+.bib-cita { font-size: 11px; line-height: 0; margin-left: 1px; }
+.bib-cita a { padding: 0 2px; text-decoration: none; color: var(--brand); font-weight: 700; }
+.bib-cita a:hover { text-decoration: underline; }
+.bib-fuentes { font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
+.bib-fuentes li { scroll-margin-top: 80px; padding: 2px 4px; border-radius: 6px; overflow-wrap: anywhere; }
+.bib-flash { animation: bibFlash 1.4s ease; }
+.bib-fig { margin: 20px 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); }
+.bib-fig svg { display: block; width: 100%; height: auto; }
+.bib-fig .bib-fino { stroke: var(--brand); }
+.bib-fig .bib-grueso { stroke: var(--gold); }
+.bib-fig figcaption { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+@keyframes bibFlash { 0%, 60% { background: var(--brand-soft); } 100% { background: transparent; } }
+
+@media (max-width: 860px) {
+  .bib-cols { grid-template-columns: 1fr; gap: 18px; }
+  .bib-toc { position: static; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .bib-toc span { grid-column: 1 / -1; }
+  .bib-toc a { min-height: 36px; display: flex; align-items: center; }
+  .bib-art h1 { font-size: 27px; }
+  .bib-art header .bib-res { font-size: 15.5px; }
+  .bib-cuerpo h2 { font-size: 21px; margin-top: 32px; }
+  .bib-cita a { padding: 6px 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .bib-flash { animation: none; } .bib-card { transition: none; } }
+@media print { .bib-toc, .bib-barra { display: none; } .bib-cols { display: block; } .bib-cuerpo { max-width: none; } }

@@ -153,6 +153,7 @@ function viewHome() {
     { t: "Ejercicio", d: "Rutinas recomendadas para empezar ya, con o sin cámara.", h: "#/coach", i: "imc" },
     { t: "Mi librillo", d: "Guía del kinesiólogo: temporizador, series y registro.", h: "#/kine", i: "rec" },
     { t: "Ejercicios", d: "Biblioteca ilustrada por grupo muscular.", h: "#/ejercicios", i: "ejercicio" },
+    { t: "Biblioteca", d: "Artículos extensos con fuentes: cómo funciona el cuerpo.", h: "#/biblioteca", i: "rec" },
     { t: "Tier list", d: "Qué priorizar según evidencia e impacto.", h: "#/tierlist", i: "tier" },
     { t: "Herramientas", d: "Calculadoras: IMC, calorías, sueño y más.", h: "#/herramientas", i: "tool" },
     { t: "Mis recomendaciones", d: "Cribados y vacunas para tu perfil (health.gov).", h: "#/recomendaciones", i: "rec" },
@@ -251,6 +252,7 @@ function viewArea(id) {
           <span>Revisado por <b>${autor.nombre}</b></span><span>·</span>
           <span>Actualizado: <b>${g.actualizado}</b></span><span>·</span><span>Temporada Verano 2026</span>
         </div>
+        ${selloRevision(g.actualizado)}
       </div>
     </section>
 
@@ -458,6 +460,7 @@ function viewTierList() {
           <span>Revisado por <b>${autor.nombre}</b></span><span>·</span>
           <span>Actualizado: <b>${tl.actualizado}</b></span><span>·</span><span>${tl.version}</span>
         </div>
+        ${selloRevision(tl.actualizado)}
       </div>
     </section>
 
@@ -979,6 +982,12 @@ function viewEspecialistas() {
   `;
 }
 
+/* ---------- Revisión semanal de guías y tier list ---------- */
+function selloRevision(fecha) {
+  const s = Vigencia.sello(fecha);
+  return `<p class="rev-sello ${s.cls}"><i aria-hidden="true"></i>${s.txt}</p>`;
+}
+
 /* ---------- Documentación y bibliografía ---------- */
 function viewDocumentacion() {
   const sec = (id, titulo, cuerpo) => `<details class="doc-sec" id="${id}"><summary>${titulo}</summary><div class="doc-body">${cuerpo}</div></details>`;
@@ -1054,6 +1063,12 @@ function viewDocumentacion() {
           <li>«Mis recomendaciones» envía la edad, el sexo y las opciones que marques a MyHealthfinder a través del servidor del sitio para obtener la respuesta.</li>
           <li>Las animaciones de ejercicios se descargan desde cdn.jsdelivr.net.</li>
         </ul>`)}
+      ${sec("doc-vigencia", "Vigencia y revisión del contenido", `
+        <ul>
+          <li><b>Guías y tier list:</b> tienen revisión semanal. Cada una muestra su fecha de actualización y un sello: «al día» si se revisó en los últimos 7 días, o «pendiente» con los días de atraso. El sello se calcula solo a partir de la fecha; no indica que el contenido haya cambiado.</li>
+          <li><b>Biblioteca:</b> cada artículo tiene fecha de revisión y un plazo de vigencia (un año por defecto). Treinta días antes de vencer se marca «por revisar»; al vencer se marca «vencido» y pasa al archivo sin intervención. Un artículo también puede archivarse antes, con el motivo indicado, si queda obsoleto o lo reemplaza otro.</li>
+          <li>Los artículos archivados se conservan para consulta, con un aviso visible.</li>
+        </ul>`)}
       ${sec("doc-version", "Versión", `<p>Healthyhead · Temporada Verano 2026.</p>`)}
     </div>`;
 }
@@ -1107,6 +1122,7 @@ function router() {
     case "recomendaciones": html = viewRecomendaciones(); needsFetch = true; break;
     case "cheatsheet": html = viewCheatsheet(); break;
     case "documentacion": html = viewDocumentacion(); needsDoc = true; break;
+    case "biblioteca": html = BibliotecaUI.render(parts.slice(1)); BibliotecaUI.mount(); break;
     case "especialistas": html = viewEspecialistas(); break;
     default: html = viewNotFound();
   }
@@ -1145,7 +1161,7 @@ function toggleEmb() {
 
 function setActiveNav(route) {
   const map = { "": "#/", areas: "#/areas", area: "#/areas", objetivo: "#/areas",
-    entrenar: "#/entrenar", kine: "#/kine", rutina: "#/rutina", coach: "#/coach",
+    entrenar: "#/entrenar", kine: "#/kine", rutina: "#/rutina", coach: "#/coach", biblioteca: "#/biblioteca",
     ejercicios: "#/ejercicios", noticias: "#/noticias", tierlist: "#/tierlist", herramientas: "#/herramientas",
     articulos: "#/articulos", articulo: "#/articulos",
     recomendaciones: "#/recomendaciones", cheatsheet: "#/cheatsheet", especialistas: "#/especialistas" };
@@ -1236,6 +1252,8 @@ function buildSearchIndex() {
   idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión superior", area: "fuerza", href: "#/kine/superior" });
   idx.push({ tipo: "Mi librillo", nombre: "Guía del kinesiólogo: pesas, sesión inferior", area: "fuerza", href: "#/kine/inferior" });
   idx.push({ tipo: "Mi librillo", nombre: "Registro de sesiones imprimible (PDF)", area: null, href: "#/kine/registro" });
+  idx.push({ tipo: "Biblioteca", nombre: "Biblioteca: artículos extensos con fuentes", area: null, href: "#/biblioteca" });
+  BibliotecaUI.ARTICULOS.forEach((a) => idx.push({ tipo: "Biblioteca", nombre: a.titulo, area: null, href: "#/biblioteca/" + a.id }));
   idx.push({ tipo: "Documentación", nombre: "Documentación y bibliografía: avisos, fuentes y créditos", area: null, href: "#/documentacion" });
   idx.push({ tipo: "Ejercicios", nombre: "Biblioteca de ejercicios por grupo muscular", area: "fuerza", href: "#/ejercicios" });
   return idx;
